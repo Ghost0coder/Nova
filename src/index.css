@@ -1,0 +1,162 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --tw-bg-primary: #141C2B;
+    --tw-bg-surface: #1A2437;
+    --tw-bg-elevated: #223047;
+    --tw-text-primary: #CDE8DF;
+    --tw-text-muted: #8EB2BE;
+    --tw-border: rgba(91, 145, 163, 0.2);
+
+    /* Dynamic Mood Accent Variables (Default: Chill) */
+    --nova-accent: #39C6D3;
+    --nova-accent-secondary: #78E5E8;
+    --nova-accent-glow: #39C6D355;
+  }
+
+  body {
+    background-color: #141C2B;
+    color: #CDE8DF;
+  }
+}
+
+/* Centralized mood-driven accent utility classes */
+.nova-accent-btn {
+  background: linear-gradient(135deg, var(--nova-accent), var(--nova-accent-secondary));
+  color: #141C2B;
+  box-shadow: 0 0 24px -5px var(--nova-accent-glow);
+  transition: transform 180ms ease, box-shadow 250ms ease, filter 200ms ease, background 300ms ease;
+}
+
+.nova-accent-btn:hover {
+  filter: brightness(1.07);
+  box-shadow: 0 0 28px -2px var(--nova-accent-glow);
+}
+
+.nova-accent-pill {
+  background: linear-gradient(135deg, #304B63, var(--nova-accent));
+  color: #141C2B;
+  box-shadow: 0 0 18px -5px var(--nova-accent-glow);
+  transition: background 250ms ease, color 200ms ease, box-shadow 250ms ease;
+}
+
+.nova-accent-tint {
+  background-color: color-mix(in srgb, var(--nova-accent) 16%, transparent);
+  color: var(--nova-accent-secondary);
+  border-color: color-mix(in srgb, var(--nova-accent) 45%, transparent);
+  transition: background-color 250ms ease, color 250ms ease, border-color 250ms ease;
+}
+
+.nova-accent-text {
+  color: var(--nova-accent-secondary);
+  transition: color 250ms ease;
+}
+
+.nova-accent-icon {
+  color: var(--nova-accent);
+  transition: color 250ms ease;
+}
+
+.nova-accent-dot {
+  background-color: var(--nova-accent);
+  box-shadow: 0 0 10px var(--nova-accent-glow);
+  transition: background-color 250ms ease, box-shadow 250ms ease;
+}
+
+.nova-accent-bar {
+  background: linear-gradient(90deg, var(--nova-accent), var(--nova-accent-secondary));
+  transition: background 250ms ease;
+}
+
+.nova-wave-bar {
+  background: linear-gradient(to top, #304B63, var(--nova-accent), var(--nova-accent-secondary));
+  transition: background 250ms ease;
+}
+
+.nova-interactive-card {
+  border-color: rgba(91, 145, 163, 0.2);
+  transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease, background-color 220ms ease;
+}
+
+.nova-interactive-card:hover {
+  border-color: color-mix(in srgb, var(--nova-accent) 60%, transparent);
+  box-shadow: 0 0 22px -10px var(--nova-accent-glow);
+}
+
+.nova-active-card {
+  border-color: var(--nova-accent);
+  box-shadow: 0 0 24px -6px var(--nova-accent-glow);
+  transition: border-color 250ms ease, box-shadow 250ms ease, background 250ms ease;
+}
+
+/* Custom sleek range inputs for Nova player & studio faders */
+input[type='range'].tw-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type='range'].tw-slider::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 9999px;
+}
+
+input[type='range'].tw-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 13px;
+  width: 13px;
+  border-radius: 9999px;
+  background: #CDE8DF;
+  border: 2px solid var(--nova-accent);
+  margin-top: -4px;
+  box-shadow: 0 0 10px var(--nova-accent-glow);
+  transition: transform 120ms ease, border-color 250ms ease, box-shadow 250ms ease;
+}
+
+input[type='range'].tw-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.18);
+}
+
+/* Subtle animated waveform bars */
+@keyframes tw-wave {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.animate-tw-wave-1 {
+  animation: tw-wave 0.9s ease-in-out infinite;
+}
+.animate-tw-wave-2 {
+  animation: tw-wave 0.7s ease-in-out 0.15s infinite;
+}
+.animate-tw-wave-3 {
+  animation: tw-wave 1.05s ease-in-out 0.3s infinite;
+}
+.animate-tw-wave-4 {
+  animation: tw-wave 0.8s ease-in-out 0.45s infinite;
+}
+
+/* Custom thin scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(91, 145, 163, 0.35);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--nova-accent) 65%, transparent);
+}
