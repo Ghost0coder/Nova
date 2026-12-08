@@ -1,40 +1,27 @@
 import {
-  CloudRain,
   Disc3,
+  Download,
   Flame,
   Heart,
   History,
-  Leaf,
+  Library,
   ListMusic,
-  PartyPopper,
   Play,
-  Target,
   Upload,
-  Wind,
-  Zap,
 } from 'lucide-react';
 import { TrackRow } from '../components/common/TrackRow';
+import { HeroHeadphonesArt } from '../components/home/HeroHeadphonesArt';
+import { MoodArtwork } from '../components/home/MoodArtwork';
 import { useTuneWave } from '../context/TuneWaveContext';
 import { MOOD_THEMES } from '../data/moodThemes';
-import { MoodId } from '../types/music';
 import { formatTime } from '../utils/formatTime';
-
-const MOOD_ICONS: Record<MoodId, typeof Wind> = {
-  chill: Wind,
-  rock: Flame,
-  romance: Heart,
-  sad: CloudRain,
-  calm: Leaf,
-  energetic: Zap,
-  party: PartyPopper,
-  focus: Target,
-};
 
 export function HomePage() {
   const {
     tracks,
     albums,
     playlists,
+    favouriteIds,
     recentlyPlayedIds,
     profile,
     selectedMood,
@@ -54,7 +41,7 @@ export function HomePage() {
     .filter((t): t is NonNullable<typeof t> => Boolean(t))
     .slice(0, 4);
 
-  const featuredTrack = moodTracks[0] ?? tracks[0];
+  const featuredTrack = tracks[0];
 
   const handleQuickUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files?.length) return;
@@ -65,54 +52,62 @@ export function HomePage() {
 
   return (
     <div className="space-y-8">
-      {/* Welcome Banner */}
+      {/* Futuristic Studio Hero Banner */}
       <section
-        className="relative overflow-hidden rounded-3xl border bg-gradient-to-br from-[#141C2B] via-[#22364D] to-[#304B63] p-6 sm:p-8 text-[#CDE8DF] transition-all duration-300"
+        className="relative overflow-hidden rounded-3xl border bg-gradient-to-br from-[#0D1320] via-[#152236] to-[#233954] p-6 sm:p-8 text-[#CDE8DF] transition-all duration-300"
         style={{
-          borderColor: 'color-mix(in srgb, var(--nova-accent) 38%, transparent)',
-          boxShadow: '0 0 36px -10px var(--nova-accent-glow)',
+          borderColor: 'color-mix(in srgb, var(--nova-accent) 42%, transparent)',
+          boxShadow: '0 0 42px -12px var(--nova-accent-glow)',
         }}
       >
+        {/* Ambient Neon Cyan / Purple / Magenta Hero Lighting */}
         <div
-          className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full blur-3xl transition-colors duration-500"
+          className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full blur-[110px] transition-colors duration-500"
           style={{ backgroundColor: 'var(--nova-accent-glow)' }}
         />
-        <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-[#304B63]/40 blur-3xl" />
+        <div className="pointer-events-none absolute right-10 -top-16 h-72 w-72 rounded-full bg-[#A66BFA]/20 blur-[110px]" />
+        <div className="pointer-events-none absolute -bottom-24 right-1/4 h-64 w-64 rounded-full bg-[#F36AB5]/18 blur-[110px]" />
 
-        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="max-w-2xl space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#CDE8DF]/20 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-[#CDE8DF]">
-              <span className="h-2 w-2 rounded-full nova-accent-dot animate-pulse" />
-              Nova Studio Engine · {activeMoodTheme.name} Mood
+        <div className="relative flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+          {/* Left Hero Copy + CTAs + Three Stat Cards */}
+          <div className="flex-1 max-w-2xl space-y-5">
+            <div className="space-y-3">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#CDE8DF]/20 bg-white/5 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-[#CDE8DF] backdrop-blur-md">
+                <span className="h-2 w-2 rounded-full nova-accent-dot animate-pulse" />
+                NOVA STUDIO ENGINE ACTIVE
+              </div>
+
+              <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight leading-tight">
+                Welcome back,{' '}
+                <span
+                  className="bg-clip-text text-transparent transition-all duration-300"
+                  style={{
+                    backgroundImage:
+                      'linear-gradient(90deg, #CDE8DF 0%, var(--nova-accent-secondary) 55%, var(--nova-accent) 100%)',
+                  }}
+                >
+                  {profile.name.split(' ')[0]}
+                </span>
+              </h1>
+
+              <p className="text-sm sm:text-[15px] text-[#CDE8DF]/80 leading-relaxed max-w-xl">
+                Listen to studio-grade music, isolate vocals and instruments with AI separation, and create multi-track mixes in one futuristic dark studio workspace.
+              </p>
             </div>
-            <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
-              Welcome back,{' '}
-              <span
-                className="bg-clip-text text-transparent transition-all duration-300"
-                style={{
-                  backgroundImage:
-                    'linear-gradient(90deg, #CDE8DF 0%, var(--nova-accent-secondary) 55%, var(--nova-accent) 100%)',
-                }}
-              >
-                {profile.name.split(' ')[0]}
-              </span>
-            </h1>
-            <p className="text-sm text-[#CDE8DF]/80 leading-relaxed">
-              Stream curated master sessions, isolate vocals or instrumentals in AI Studio, and sculpt multi-track stems in real time — all inside one unified workspace.
-            </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+
+            <div className="flex flex-wrap items-center gap-3">
               {featuredTrack && (
                 <button
                   type="button"
                   onClick={() => playTrack(featuredTrack)}
-                  className="nova-accent-btn inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 text-xs font-bold transition hover:scale-[1.02]"
+                  className="nova-accent-btn inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-xs font-bold transition hover:scale-[1.02]"
                 >
                   <Play className="h-4 w-4 fill-current" />
                   Play Featured: {featuredTrack.title}
                 </button>
               )}
 
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-2xl border border-[#CDE8DF]/30 bg-white/10 px-4 py-2.5 text-xs font-semibold text-[#CDE8DF] hover:bg-white/15 transition">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-2xl border border-[#CDE8DF]/25 bg-[#141C2B]/70 px-4 py-3 text-xs font-semibold text-[#CDE8DF] backdrop-blur-md hover:border-[#CDE8DF]/50 hover:bg-white/10 transition">
                 <Upload className="h-4 w-4 nova-accent-icon" />
                 Upload Local Audio
                 <input
@@ -124,27 +119,62 @@ export function HomePage() {
                 />
               </label>
             </div>
+
+            {/* Three Small Statistic Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => openLibrarySection('all')}
+                className="nova-interactive-card flex items-center gap-3 rounded-2xl border bg-[#0E1524]/75 p-3.5 text-left backdrop-blur-md"
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl nova-accent-tint border">
+                  <Library className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-[#8EB2BE]">Library</p>
+                  <p className="text-sm font-extrabold text-[#CDE8DF] truncate">
+                    {tracks.length} Tracks ready
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openLibrarySection('liked')}
+                className="nova-interactive-card flex items-center gap-3 rounded-2xl border bg-[#0E1524]/75 p-3.5 text-left backdrop-blur-md"
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-400">
+                  <Heart className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-[#8EB2BE]">Liked Songs</p>
+                  <p className="text-sm font-extrabold text-[#CDE8DF] truncate">
+                    {favouriteIds.length} Your favourites
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openLibrarySection('downloads')}
+                className="nova-interactive-card flex items-center gap-3 rounded-2xl border bg-[#0E1524]/75 p-3.5 text-left backdrop-blur-md"
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl nova-accent-tint border">
+                  <Download className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-[#8EB2BE]">Downloads</p>
+                  <p className="text-sm font-extrabold text-[#CDE8DF] truncate">
+                    24-bit WAV / FLAC
+                  </p>
+                </div>
+              </button>
+            </div>
           </div>
 
-          {/* Studio Snapshot Card */}
-          <div className="grid grid-cols-3 gap-3 sm:gap-4 lg:w-80 shrink-0">
-            <div className="rounded-2xl border border-white/10 bg-black/25 p-3.5 backdrop-blur-md">
-              <p className="text-[11px] text-[#8EB2BE]">Library</p>
-              <p className="mt-1 text-xl font-extrabold text-[#CDE8DF]">{tracks.length}</p>
-              <p className="text-[10px] nova-accent-text">Tracks ready</p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-black/25 p-3.5 backdrop-blur-md">
-              <p className="text-[11px] text-[#8EB2BE]">Playlists</p>
-              <p className="mt-1 text-xl font-extrabold text-[#CDE8DF]">{playlists.length}</p>
-              <p className="text-[10px] nova-accent-text">Curated sets</p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-black/25 p-3.5 backdrop-blur-md">
-              <p className="text-[11px] text-[#8EB2BE]">Mood</p>
-              <p className="mt-1 text-xl font-extrabold text-[#CDE8DF] truncate">
-                {activeMoodTheme.name}
-              </p>
-              <p className="text-[10px] nova-accent-text">Active theme</p>
-            </div>
+          {/* Right: Large Futuristic Headphone Artwork */}
+          <div className="flex justify-center lg:justify-end">
+            <HeroHeadphonesArt />
           </div>
         </div>
       </section>
@@ -155,18 +185,17 @@ export function HomePage() {
           <div>
             <h2 className="text-lg sm:text-xl font-bold text-[#CDE8DF]">Music Moods</h2>
             <p className="text-xs text-[#8EB2BE]">
-              Pick a vibe to adapt Nova&apos;s accent theme and filter matching tracks.
+              Choose a mood to transform Nova&apos;s neon accent palette and filter matching tracks.
             </p>
           </div>
           <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold nova-accent-tint">
             <span className="h-2 w-2 rounded-full nova-accent-dot" />
-            Selected: {activeMoodTheme.name}
+            Active Mood: {activeMoodTheme.name}
           </span>
         </div>
 
-        <div className="flex gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-4 lg:grid-cols-8 sm:overflow-visible sm:pb-0">
+        <div className="flex gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-4 xl:grid-cols-8 sm:overflow-visible sm:pb-0">
           {MOOD_THEMES.map((mood) => {
-            const Icon = MOOD_ICONS[mood.id];
             const isSelected = selectedMood === mood.id;
             return (
               <button
@@ -174,47 +203,37 @@ export function HomePage() {
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => setSelectedMood(mood.id)}
-                className={`group relative flex min-w-[132px] sm:min-w-0 flex-col justify-between overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 hover:-translate-y-1 ${
-                  isSelected ? 'bg-[#1F2D42]' : 'bg-[#1A2437] hover:bg-[#1E2A3F]'
+                className={`group relative flex min-w-[146px] sm:min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-2xl border p-2.5 text-left backdrop-blur-md transition-all duration-300 hover:-translate-y-1 ${
+                  isSelected ? 'bg-[#1A263C]' : 'bg-[#121A2B]/90 hover:bg-[#182338]'
                 }`}
                 style={{
-                  borderColor: isSelected ? mood.primary : 'rgba(91, 145, 163, 0.2)',
-                  boxShadow: isSelected ? `0 0 24px -4px ${mood.glow}` : undefined,
+                  borderColor: isSelected ? mood.primary : `${mood.primary}55`,
+                  boxShadow: isSelected
+                    ? `0 0 26px -2px ${mood.glow}, inset 0 0 18px -10px ${mood.primary}`
+                    : `0 0 16px -8px ${mood.glow}`,
                 }}
               >
-                {/* Subtle Mood Artwork Gradient */}
-                <div
-                  className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full blur-2xl transition-opacity duration-300"
-                  style={{
-                    background: `linear-gradient(135deg, ${mood.primary}, ${mood.secondary})`,
-                    opacity: isSelected ? 0.38 : 0.16,
-                  }}
+                <MoodArtwork
+                  moodId={mood.id}
+                  primary={mood.primary}
+                  secondary={mood.secondary}
+                  isSelected={isSelected}
                 />
 
-                <div className="relative flex items-center justify-between gap-2">
-                  <div
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 transition-transform duration-300 group-hover:scale-110"
-                    style={{
-                      background: `linear-gradient(135deg, ${mood.primary}30, ${mood.secondary}18)`,
-                      color: mood.secondary,
-                    }}
-                  >
-                    <Icon className="h-5 w-5" />
+                <div className="flex items-center justify-between gap-2 px-1 pb-0.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-[#CDE8DF]">{mood.name}</p>
+                    <p className="truncate text-[10px] text-[#8EB2BE]">{mood.subtitle}</p>
                   </div>
-                  {isSelected && (
-                    <span
-                      className="h-2.5 w-2.5 rounded-full"
-                      style={{
-                        backgroundColor: mood.primary,
-                        boxShadow: `0 0 10px ${mood.primary}`,
-                      }}
-                    />
-                  )}
-                </div>
-
-                <div className="relative mt-4">
-                  <p className="text-sm font-bold text-[#CDE8DF]">{mood.name}</p>
-                  <p className="truncate text-[11px] text-[#8EB2BE]">{mood.subtitle}</p>
+                  <span
+                    className={`h-2.5 w-2.5 shrink-0 rounded-full transition-all duration-300 ${
+                      isSelected ? 'scale-110' : 'opacity-40 group-hover:opacity-80'
+                    }`}
+                    style={{
+                      backgroundColor: mood.primary,
+                      boxShadow: isSelected ? `0 0 12px ${mood.primary}` : undefined,
+                    }}
+                  />
                 </div>
               </button>
             );
@@ -223,9 +242,9 @@ export function HomePage() {
 
         {/* Dedicated Mood-Filtered Songs Section */}
         <div
-          className="rounded-3xl border bg-[#1A2437]/80 p-4 sm:p-5 space-y-3 transition-all duration-300"
+          className="rounded-3xl border bg-[#121A2B]/85 p-4 sm:p-5 space-y-3 backdrop-blur-xl transition-all duration-300"
           style={{
-            borderColor: 'color-mix(in srgb, var(--nova-accent) 30%, transparent)',
+            borderColor: 'color-mix(in srgb, var(--nova-accent) 32%, transparent)',
           }}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -234,7 +253,7 @@ export function HomePage() {
               <h3 className="text-base font-bold text-[#CDE8DF]">
                 {activeMoodTheme.name} Mix
               </h3>
-              <span className="rounded-lg bg-[#141C2B] px-2 py-0.5 font-mono text-[11px] nova-accent-text">
+              <span className="rounded-lg bg-[#0D1320] px-2 py-0.5 font-mono text-[11px] nova-accent-text">
                 {moodTracks.length} {moodTracks.length === 1 ? 'track' : 'tracks'}
               </span>
             </div>

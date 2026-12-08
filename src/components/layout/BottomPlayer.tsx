@@ -168,7 +168,10 @@ export function BottomPlayer() {
             <button
               type="button"
               onClick={togglePlayPause}
-              className="nova-accent-btn flex h-9 w-9 items-center justify-center rounded-full hover:scale-105"
+              className="nova-accent-btn flex h-10 w-10 items-center justify-center rounded-full hover:scale-105"
+              style={{
+                boxShadow: '0 0 24px var(--nova-accent-glow), 0 0 10px var(--nova-accent)',
+              }}
               aria-label={isPlaying ? 'Pause' : 'Play'}
             >
               {isPlaying ? (

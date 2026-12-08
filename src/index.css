@@ -37,10 +37,15 @@
 }
 
 .nova-accent-pill {
-  background: linear-gradient(135deg, #304B63, var(--nova-accent));
-  color: #141C2B;
-  box-shadow: 0 0 18px -5px var(--nova-accent-glow);
-  transition: background 250ms ease, color 200ms ease, box-shadow 250ms ease;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--nova-accent) 30%, #141C2B),
+    color-mix(in srgb, var(--nova-accent-secondary) 22%, #1E2E46)
+  );
+  color: #CDE8DF;
+  border: 1px solid var(--nova-accent);
+  box-shadow: 0 0 18px -3px var(--nova-accent-glow);
+  transition: background 250ms ease, color 200ms ease, border-color 250ms ease, box-shadow 250ms ease;
 }
 
 .nova-accent-tint {

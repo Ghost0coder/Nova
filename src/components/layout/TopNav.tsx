@@ -182,8 +182,8 @@ export function TopNav() {
         <div className="flex items-center gap-2 sm:gap-2.5">
           {/* Compact Search Bar */}
           <div ref={searchRef} className="relative hidden md:block w-48 lg:w-56">
-            <div className="flex items-center rounded-xl border border-[#304B63]/20 dark:border-[#5B91A3]/25 bg-[#EEF5F3]/90 dark:bg-[#1B2538] px-3 py-1.5 focus-within:border-[#5B91A3] focus-within:ring-2 focus-within:ring-[#5B91A3]/25 transition">
-              <Search className="h-3.5 w-3.5 text-[#5B91A3] shrink-0" />
+            <div className="flex items-center rounded-xl border border-[#5B91A3]/25 bg-[#121A2B]/90 px-3 py-1.5 focus-within:border-[var(--nova-accent)] transition">
+              <Search className="h-3.5 w-3.5 nova-accent-icon shrink-0" />
               <input
                 type="text"
                 value={searchQuery}
@@ -199,13 +199,13 @@ export function TopNav() {
                   }
                 }}
                 placeholder="Search tracks, genres..."
-                className="ml-2 w-full bg-transparent text-xs text-[#141C2B] dark:text-[#CDE8DF] placeholder-[#466177]/70 dark:placeholder-[#8EB2BE]/60 focus:outline-none"
+                className="ml-2 w-full bg-transparent text-xs text-[#CDE8DF] placeholder-[#8EB2BE]/60 focus:outline-none"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="text-[#466177] dark:text-[#8EB2BE] hover:text-[#CDE8DF]"
+                  className="text-[#8EB2BE] hover:text-[#CDE8DF]"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>

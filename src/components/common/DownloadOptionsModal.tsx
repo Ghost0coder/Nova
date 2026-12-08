@@ -41,24 +41,24 @@ interface OptionMeta {
 const DOWNLOAD_OPTIONS: OptionMeta[] = [
   {
     key: 'full_song',
-    title: 'Download Full Song (MP3)',
-    subtitle: 'Original full audio track ready for immediate browser download',
+    title: 'Download Full Song',
+    subtitle: 'Original full audio track (MP3 / WAV / FLAC) ready for download',
     icon: Music,
     requiresAiSeparation: false,
   },
   {
-    key: 'cover_artwork',
-    title: 'Download Cover Artwork',
-    subtitle: 'High-resolution album cover image when artwork is available',
-    icon: ImageIcon,
-    requiresAiSeparation: false,
-  },
-  {
     key: 'bgm_instrumental',
-    title: 'Download BGM / Instrumental',
+    title: 'Download Background Music (BGM)',
     subtitle: 'Background instrumental stem with lead vocals removed',
     icon: Layers,
     requiresAiSeparation: true,
+  },
+  {
+    key: 'cover_artwork',
+    title: 'Download Cover',
+    subtitle: 'High-resolution album cover artwork when available',
+    icon: ImageIcon,
+    requiresAiSeparation: false,
   },
   {
     key: 'vocals_acapella',
