@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { DownloadOptionsModal } from './components/common/DownloadOptionsModal';
 import { PlaylistModal } from './components/common/PlaylistModal';
 import { BottomPlayer } from './components/layout/BottomPlayer';
@@ -12,6 +13,10 @@ import { StudioPage } from './pages/StudioPage';
 
 function NovaShell() {
   const { activePage } = useTuneWave();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [activePage]);
 
   const renderPage = () => {
     switch (activePage) {

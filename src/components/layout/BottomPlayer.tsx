@@ -46,7 +46,7 @@ export function BottomPlayer() {
   const volPct = (isMuted ? 0 : volume) * 100;
 
   return (
-    <footer className="fixed bottom-0 left-0 right-0 z-50 border-t border-[#5B91A3]/25 bg-[#0E1420]/95 backdrop-blur-2xl shadow-[0_-8px_32px_rgba(10,16,28,0.45)]">
+    <footer className="fixed bottom-0 left-0 right-0 z-50 border-t border-white/10 bg-[#080E1A]/95 backdrop-blur-2xl shadow-[0_-8px_32px_rgba(6,10,20,0.65)]">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-4 py-2.5 sm:px-6 md:grid md:grid-cols-[1fr_1.4fr_1fr] md:items-center md:gap-4">
         {/* Left: Current Track + Animated Waveform + Favourite */}
         <div className="flex items-center justify-between gap-3 min-w-0">
@@ -86,7 +86,7 @@ export function BottomPlayer() {
                 )}
               </div>
               <p className="truncate text-xs text-[#8EB2BE]">
-                {currentTrack.artist} · {currentTrack.bpm} BPM
+                {currentTrack.artist} · {formatTime(duration || currentTrack.duration)}
               </p>
             </div>
           </div>

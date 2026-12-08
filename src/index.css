@@ -57,18 +57,18 @@
 
 .nova-accent-text {
   color: var(--nova-accent-secondary);
-  transition: color 250ms ease;
+  transition: color 150ms ease;
 }
 
 .nova-accent-icon {
   color: var(--nova-accent);
-  transition: color 250ms ease;
+  transition: color 150ms ease;
 }
 
 .nova-accent-dot {
   background-color: var(--nova-accent);
   box-shadow: 0 0 10px var(--nova-accent-glow);
-  transition: background-color 250ms ease, box-shadow 250ms ease;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
 }
 
 .nova-accent-bar {
@@ -113,14 +113,14 @@ input[type='range'].tw-slider::-webkit-slider-runnable-track {
 input[type='range'].tw-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  height: 13px;
-  width: 13px;
+  height: 14px;
+  width: 14px;
   border-radius: 9999px;
-  background: #CDE8DF;
-  border: 2px solid var(--nova-accent);
-  margin-top: -4px;
-  box-shadow: 0 0 10px var(--nova-accent-glow);
-  transition: transform 120ms ease, border-color 250ms ease, box-shadow 250ms ease;
+  background: var(--nova-accent-secondary);
+  border: 2px solid #ffffff;
+  margin-top: -4.5px;
+  box-shadow: 0 0 12px 2px var(--nova-accent-glow);
+  transition: transform 120ms ease, background-color 150ms ease, box-shadow 150ms ease;
 }
 
 input[type='range'].tw-slider:hover::-webkit-slider-thumb {

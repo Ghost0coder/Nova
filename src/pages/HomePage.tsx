@@ -1,17 +1,17 @@
 import {
+  ArrowRight,
   Disc3,
   Download,
   Flame,
   Heart,
   History,
-  Library,
   ListMusic,
+  Music,
   Play,
   Upload,
 } from 'lucide-react';
+import heroHeadphonesImg from '../assets/hero-headphones.jpg';
 import { TrackRow } from '../components/common/TrackRow';
-import { HeroHeadphonesArt } from '../components/home/HeroHeadphonesArt';
-import { MoodArtwork } from '../components/home/MoodArtwork';
 import { useTuneWave } from '../context/TuneWaveContext';
 import { MOOD_THEMES } from '../data/moodThemes';
 import { formatTime } from '../utils/formatTime';
@@ -51,64 +51,85 @@ export function HomePage() {
   };
 
   return (
-    <div className="space-y-8">
-      {/* Futuristic Studio Hero Banner */}
+    <div className="space-y-7">
+      {/* Futuristic Studio Hero Banner matching reference screenshot */}
       <section
-        className="relative overflow-hidden rounded-3xl border bg-gradient-to-br from-[#0D1320] via-[#152236] to-[#233954] p-6 sm:p-8 text-[#CDE8DF] transition-all duration-300"
+        className="relative overflow-hidden rounded-[28px] border bg-[#0A111E] p-6 sm:p-8 lg:px-10 lg:py-9 text-[#CDE8DF] transition-all duration-300"
         style={{
-          borderColor: 'color-mix(in srgb, var(--nova-accent) 42%, transparent)',
+          borderColor: 'color-mix(in srgb, var(--nova-accent) 45%, rgba(255,255,255,0.14))',
           boxShadow: '0 0 42px -12px var(--nova-accent-glow)',
         }}
       >
-        {/* Ambient Neon Cyan / Purple / Magenta Hero Lighting */}
+        {/* Full-bleed futuristic headphone banner artwork on right/center-right */}
+        <img
+          src={heroHeadphonesImg}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center lg:object-[58%_center] opacity-85"
+        />
+        {/* Layered dark navy readability gradient so text & stats pop cleanly */}
         <div
-          className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full blur-[110px] transition-colors duration-500"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(10,17,30,0.96) 0%, rgba(10,17,30,0.88) 38%, rgba(10,17,30,0.22) 66%, rgba(10,17,30,0.58) 100%)',
+          }}
+        />
+        <div
+          className="pointer-events-none absolute -bottom-16 -left-16 h-64 w-64 rounded-full blur-[90px] transition-colors duration-500"
           style={{ backgroundColor: 'var(--nova-accent-glow)' }}
         />
-        <div className="pointer-events-none absolute right-10 -top-16 h-72 w-72 rounded-full bg-[#A66BFA]/20 blur-[110px]" />
-        <div className="pointer-events-none absolute -bottom-24 right-1/4 h-64 w-64 rounded-full bg-[#F36AB5]/18 blur-[110px]" />
 
-        <div className="relative flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
-          {/* Left Hero Copy + CTAs + Three Stat Cards */}
-          <div className="flex-1 max-w-2xl space-y-5">
-            <div className="space-y-3">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#CDE8DF]/20 bg-white/5 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-[#CDE8DF] backdrop-blur-md">
-                <span className="h-2 w-2 rounded-full nova-accent-dot animate-pulse" />
-                NOVA STUDIO ENGINE ACTIVE
-              </div>
-
-              <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight leading-tight">
-                Welcome back,{' '}
-                <span
-                  className="bg-clip-text text-transparent transition-all duration-300"
-                  style={{
-                    backgroundImage:
-                      'linear-gradient(90deg, #CDE8DF 0%, var(--nova-accent-secondary) 55%, var(--nova-accent) 100%)',
-                  }}
-                >
-                  {profile.name.split(' ')[0]}
-                </span>
-              </h1>
-
-              <p className="text-sm sm:text-[15px] text-[#CDE8DF]/80 leading-relaxed max-w-xl">
-                Listen to studio-grade music, isolate vocals and instruments with AI separation, and create multi-track mixes in one futuristic dark studio workspace.
-              </p>
+        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          {/* Left Hero Copy + Action Buttons */}
+          <div className="max-w-lg space-y-4">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#0D1627]/80 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-[#CDE8DF] backdrop-blur-md">
+              <span className="h-2 w-2 rounded-full nova-accent-dot animate-pulse" />
+              NOVA STUDIO ENGINE ACTIVE
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-3xl sm:text-4xl lg:text-[44px] font-extrabold tracking-tight leading-[1.12] text-white">
+              Welcome back,{' '}
+              <span
+                className="bg-clip-text text-transparent transition-all duration-300"
+                style={{
+                  backgroundImage:
+                    'linear-gradient(90deg, var(--nova-accent-secondary) 0%, var(--nova-accent) 45%, #D0A6FF 100%)',
+                }}
+              >
+                {profile.name.split(' ')[0]}
+              </span>
+            </h1>
+
+            <p className="text-sm text-[#C3D8E6] leading-relaxed">
+              Stream curated master sessions, isolate vocals or instruments in AI Studio, and sculpt multi-track stems in real time — all inside one unified workspace.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               {featuredTrack && (
                 <button
                   type="button"
                   onClick={() => playTrack(featuredTrack)}
-                  className="nova-accent-btn inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-xs font-bold transition hover:scale-[1.02]"
+                  className="inline-flex items-center gap-2.5 rounded-full border-2 px-5 py-2.5 text-xs font-bold text-white backdrop-blur-md transition hover:scale-[1.03]"
+                  style={{
+                    background:
+                      'linear-gradient(135deg, color-mix(in srgb, var(--nova-accent) 32%, #0D1627), rgba(166,107,250,0.32))',
+                    borderColor: 'var(--nova-accent)',
+                    boxShadow: '0 0 24px -2px var(--nova-accent-glow)',
+                  }}
                 >
-                  <Play className="h-4 w-4 fill-current" />
-                  Play Featured: {featuredTrack.title}
+                  <span
+                    className="flex h-6 w-6 items-center justify-center rounded-full text-[#0A111E]"
+                    style={{ backgroundColor: 'var(--nova-accent)' }}
+                  >
+                    <Play className="h-3 w-3 fill-current ml-0.5" />
+                  </span>
+                  <span>Play Featured: {featuredTrack.title}</span>
                 </button>
               )}
 
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-2xl border border-[#CDE8DF]/25 bg-[#141C2B]/70 px-4 py-3 text-xs font-semibold text-[#CDE8DF] backdrop-blur-md hover:border-[#CDE8DF]/50 hover:bg-white/10 transition">
-                <Upload className="h-4 w-4 nova-accent-icon" />
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-[#0D1627]/75 px-4 py-2.5 text-xs font-semibold text-[#CDE8DF] backdrop-blur-md hover:border-[var(--nova-accent)] hover:bg-[#152238] transition">
+                <Upload className="h-3.5 w-3.5 nova-accent-icon" />
                 Upload Local Audio
                 <input
                   type="file"
@@ -119,130 +140,129 @@ export function HomePage() {
                 />
               </label>
             </div>
-
-            {/* Three Small Statistic Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => openLibrarySection('all')}
-                className="nova-interactive-card flex items-center gap-3 rounded-2xl border bg-[#0E1524]/75 p-3.5 text-left backdrop-blur-md"
-              >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl nova-accent-tint border">
-                  <Library className="h-4 w-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-[#8EB2BE]">Library</p>
-                  <p className="text-sm font-extrabold text-[#CDE8DF] truncate">
-                    {tracks.length} Tracks ready
-                  </p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => openLibrarySection('liked')}
-                className="nova-interactive-card flex items-center gap-3 rounded-2xl border bg-[#0E1524]/75 p-3.5 text-left backdrop-blur-md"
-              >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-400">
-                  <Heart className="h-4 w-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-[#8EB2BE]">Liked Songs</p>
-                  <p className="text-sm font-extrabold text-[#CDE8DF] truncate">
-                    {favouriteIds.length} Your favourites
-                  </p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => openLibrarySection('downloads')}
-                className="nova-interactive-card flex items-center gap-3 rounded-2xl border bg-[#0E1524]/75 p-3.5 text-left backdrop-blur-md"
-              >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl nova-accent-tint border">
-                  <Download className="h-4 w-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-[#8EB2BE]">Downloads</p>
-                  <p className="text-sm font-extrabold text-[#CDE8DF] truncate">
-                    24-bit WAV / FLAC
-                  </p>
-                </div>
-              </button>
-            </div>
           </div>
 
-          {/* Right: Large Futuristic Headphone Artwork */}
-          <div className="flex justify-center lg:justify-end">
-            <HeroHeadphonesArt />
+          {/* Right: Three Vertical Glassmorphic Statistic Cards */}
+          <div className="grid grid-cols-3 gap-3 lg:w-[340px] shrink-0">
+            <button
+              type="button"
+              onClick={() => openLibrarySection('all')}
+              className="nova-interactive-card flex flex-col items-start justify-between rounded-2xl border border-white/15 bg-[#0D1627]/75 p-3.5 text-left backdrop-blur-xl min-h-[112px]"
+            >
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#9BB2C4]">
+                <Music className="h-3.5 w-3.5 nova-accent-icon" />
+                <span>Library</span>
+              </div>
+              <div className="mt-2">
+                <p className="text-xl font-extrabold text-white">{tracks.length}</p>
+                <p className="text-[11px] text-[#8EB2BE]">Tracks ready</p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openLibrarySection('liked')}
+              className="nova-interactive-card flex flex-col items-start justify-between rounded-2xl border border-white/15 bg-[#0D1627]/75 p-3.5 text-left backdrop-blur-xl min-h-[112px]"
+            >
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#9BB2C4]">
+                <Heart className="h-3.5 w-3.5 nova-accent-icon" />
+                <span>Liked Songs</span>
+              </div>
+              <div className="mt-2">
+                <p className="text-xl font-extrabold text-white">{favouriteIds.length}</p>
+                <p className="text-[11px] text-[#8EB2BE]">Your favourites</p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openLibrarySection('downloads')}
+              className="nova-interactive-card flex flex-col items-start justify-between rounded-2xl border border-white/15 bg-[#0D1627]/75 p-3.5 text-left backdrop-blur-xl min-h-[112px]"
+            >
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#9BB2C4]">
+                <Download className="h-3.5 w-3.5 nova-accent-icon" />
+                <span>Downloads</span>
+              </div>
+              <div className="mt-2">
+                <p className="text-xl font-extrabold text-white">24-bit</p>
+                <p className="text-[11px] text-[#8EB2BE]">WAV / FLAC</p>
+              </div>
+            </button>
           </div>
         </div>
       </section>
 
-      {/* Music Moods Section */}
+      {/* Music Moods Section – Full-Bleed Image Cards + Neon Borders + Bottom Glow Indicator */}
       <section className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 className="text-lg sm:text-xl font-bold text-[#CDE8DF]">Music Moods</h2>
-            <p className="text-xs text-[#8EB2BE]">
-              Choose a mood to transform Nova&apos;s neon accent palette and filter matching tracks.
-            </p>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <Flame className="h-5 w-5 nova-accent-icon" />
+            <h2 className="text-lg sm:text-xl font-bold text-white">Music Moods</h2>
           </div>
-          <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold nova-accent-tint">
-            <span className="h-2 w-2 rounded-full nova-accent-dot" />
-            Active Mood: {activeMoodTheme.name}
-          </span>
+
+          <button
+            type="button"
+            onClick={() => openLibrarySection('all')}
+            className="inline-flex items-center gap-1 text-xs font-semibold nova-accent-text hover:underline"
+          >
+            <span>See All</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
         </div>
 
-        <div className="flex gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-4 xl:grid-cols-8 sm:overflow-visible sm:pb-0">
+        {/* 8 Mood Cards in One Horizontal Row on Desktop, Horizontal Scroll on Mobile */}
+        <div className="flex gap-3.5 overflow-x-auto pt-1 pb-4 lg:grid lg:grid-cols-8 lg:overflow-visible">
           {MOOD_THEMES.map((mood) => {
             const isSelected = selectedMood === mood.id;
             return (
-              <button
-                key={mood.id}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() => setSelectedMood(mood.id)}
-                className={`group relative flex min-w-[146px] sm:min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-2xl border p-2.5 text-left backdrop-blur-md transition-all duration-300 hover:-translate-y-1 ${
-                  isSelected ? 'bg-[#1A263C]' : 'bg-[#121A2B]/90 hover:bg-[#182338]'
-                }`}
-                style={{
-                  borderColor: isSelected ? mood.primary : `${mood.primary}55`,
-                  boxShadow: isSelected
-                    ? `0 0 26px -2px ${mood.glow}, inset 0 0 18px -10px ${mood.primary}`
-                    : `0 0 16px -8px ${mood.glow}`,
-                }}
-              >
-                <MoodArtwork
-                  moodId={mood.id}
-                  primary={mood.primary}
-                  secondary={mood.secondary}
-                  isSelected={isSelected}
-                />
+              <div key={mood.id} className="relative min-w-[140px] sm:min-w-[152px] lg:min-w-0">
+                <button
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedMood(mood.id)}
+                  className={`group relative block h-32 sm:h-36 w-full overflow-hidden rounded-2xl transition-all duration-300 focus:outline-none ${
+                    isSelected ? '-translate-y-1 scale-[1.02]' : 'hover:-translate-y-1'
+                  }`}
+                  style={{
+                    border: isSelected
+                      ? `2px solid ${mood.secondary}`
+                      : `1.5px solid ${mood.primary}cc`,
+                    boxShadow: isSelected
+                      ? `0 0 28px 3px ${mood.glow}, 0 0 14px ${mood.primary}`
+                      : `0 0 12px -5px ${mood.glow}`,
+                  }}
+                >
+                  <img
+                    src={mood.imageUrl}
+                    alt={`${mood.name} mood`}
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                  />
+                  {/* Bottom scrim for crisp white label */}
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
+                  <span className="absolute inset-x-0 bottom-2.5 text-center text-sm font-bold tracking-wide text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
+                    {mood.name}
+                  </span>
+                </button>
 
-                <div className="flex items-center justify-between gap-2 px-1 pb-0.5">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-[#CDE8DF]">{mood.name}</p>
-                    <p className="truncate text-[10px] text-[#8EB2BE]">{mood.subtitle}</p>
-                  </div>
+                {/* Glowing Dot Indicator Directly Below Selected Card */}
+                {isSelected && (
                   <span
-                    className={`h-2.5 w-2.5 shrink-0 rounded-full transition-all duration-300 ${
-                      isSelected ? 'scale-110' : 'opacity-40 group-hover:opacity-80'
-                    }`}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -bottom-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rounded-full bg-white transition-all duration-300"
                     style={{
-                      backgroundColor: mood.primary,
-                      boxShadow: isSelected ? `0 0 12px ${mood.primary}` : undefined,
+                      border: `2px solid ${mood.primary}`,
+                      boxShadow: `0 0 14px 3px ${mood.primary}`,
                     }}
                   />
-                </div>
-              </button>
+                )}
+              </div>
             );
           })}
         </div>
 
         {/* Dedicated Mood-Filtered Songs Section */}
         <div
-          className="rounded-3xl border bg-[#121A2B]/85 p-4 sm:p-5 space-y-3 backdrop-blur-xl transition-all duration-300"
+          className="rounded-3xl border bg-[#0E1524]/85 p-4 sm:p-5 space-y-3 backdrop-blur-xl transition-all duration-300"
           style={{
             borderColor: 'color-mix(in srgb, var(--nova-accent) 32%, transparent)',
           }}
@@ -253,7 +273,7 @@ export function HomePage() {
               <h3 className="text-base font-bold text-[#CDE8DF]">
                 {activeMoodTheme.name} Mix
               </h3>
-              <span className="rounded-lg bg-[#0D1320] px-2 py-0.5 font-mono text-[11px] nova-accent-text">
+              <span className="rounded-lg bg-[#090E1A] px-2 py-0.5 font-mono text-[11px] nova-accent-text">
                 {moodTracks.length} {moodTracks.length === 1 ? 'track' : 'tracks'}
               </span>
             </div>
@@ -321,7 +341,7 @@ export function HomePage() {
                 key={track.id}
                 type="button"
                 onClick={() => playTrack(track)}
-                className="nova-interactive-card flex w-full items-center gap-3 rounded-2xl border bg-[#1A2437] p-3 text-left"
+                className="nova-interactive-card flex w-full items-center gap-3 rounded-2xl border bg-[#121A2B] p-3 text-left"
               >
                 <div
                   className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${track.coverGradient} text-white`}
@@ -363,7 +383,7 @@ export function HomePage() {
             return (
               <div
                 key={album.id}
-                className="nova-interactive-card group rounded-2xl border bg-[#1A2437] p-4 hover:-translate-y-0.5"
+                className="nova-interactive-card group rounded-2xl border bg-[#121A2B] p-4 hover:-translate-y-0.5"
               >
                 <div
                   className={`relative mb-3 flex h-36 items-end justify-between rounded-2xl bg-gradient-to-br ${album.coverGradient} p-3.5 shadow-md`}
@@ -414,7 +434,7 @@ export function HomePage() {
             return (
               <div
                 key={pl.id}
-                className="nova-interactive-card flex items-center justify-between gap-4 rounded-2xl border bg-[#1A2437] p-4"
+                className="nova-interactive-card flex items-center justify-between gap-4 rounded-2xl border bg-[#121A2B] p-4"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className={`h-14 w-14 shrink-0 rounded-2xl bg-gradient-to-br ${pl.coverGradient} shadow-md`} />
