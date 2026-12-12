@@ -35,10 +35,18 @@ function NovaShell() {
     }
   };
 
+  const isMixingWorkspace = activePage === 'mixing';
+
   return (
     <div className="nova-app-shell">
       <TopNav />
-      <main className="mx-auto max-w-[1440px] px-4 pt-6 pb-24 sm:px-6 sm:pt-8 md:pb-20">
+      <main
+        className={`mx-auto ${
+          isMixingWorkspace
+            ? 'w-full max-w-[1920px] px-2.5 pt-2.5 pb-16 sm:px-4 sm:pt-3 md:pb-16'
+            : 'max-w-[1440px] px-4 pt-6 pb-24 sm:px-6 sm:pt-8 md:pb-20'
+        }`}
+      >
         {renderPage()}
       </main>
       <BottomPlayer />
