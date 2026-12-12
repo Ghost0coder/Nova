@@ -1,17 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Volume2, VolumeX } from 'lucide-react';
 import { DawMediaLibrary } from '../components/mixing/DawMediaLibrary';
 import { DawMixerConsole } from '../components/mixing/DawMixerConsole';
 import { DawPropertiesInspector } from '../components/mixing/DawPropertiesInspector';
 import { DawTimeline } from '../components/mixing/DawTimeline';
 import { DawTopMenus } from '../components/mixing/DawTopMenus';
-import { DjCenterMixer } from '../components/mixing/DjCenterMixer';
-import { DjDeckUnit } from '../components/mixing/DjDeckUnit';
-import { StereoVuMeter } from '../components/mixing/StereoVuMeter';
 import { useTuneWave } from '../context/TuneWaveContext';
-import { useDjConsoleEngine } from '../hooks/useDjConsoleEngine';
 import { DawClip, DawMediaItem, DawSnapshot, DawTrack } from '../types/daw';
-import { DeckId } from '../types/dj';
 import { Track } from '../types/music';
 import {
   decodedAudioBufferCache,
@@ -28,7 +22,7 @@ import {
   renderDawMixToWavBlob,
   slicePeaksForClip,
 } from '../utils/dawAudio';
-import { createId } from '../utils/formatTime';
+import { createId, formatTime, generatePeaks } from '../utils/formatTime';
 
 const TRACK_COLORS = ['#22D3EE', '#22C55E', '#A855F7', '#F97316', '#38BDF8', '#EC4899'];
 const MAX_TRACKS = 24;
@@ -60,49 +54,46 @@ export function MixingPage() {
       { id: 'daw-t3', name: 'Track 3', volume: 0.72, pan: 0.15, muted: false, solo: false, color: TRACK_COLORS[2] },
     ];
 
-    const usedCatalog = catalogTracks.filter((t): t is Track => Boolean(t));
+    const usedCatalog = [
+      catalogTracks[0],
+      catalogTracks[1],
+      catalogTracks[4] ?? catalogTracks[2],
+      catalogTracks[6] ?? catalogTracks[3],
+    ].filter((t): t is Track => Boolean(t));
 
     const seededMedia: DawMediaItem[] = usedCatalog.map((t, idx) => {
       const mediaId = `media-${t.id}`;
-      const cachedBuf = decodedAudioBufferCache.get(mediaId);
-      const cachedPeaks = decodedPeaksCache.get(mediaId) ?? [];
       return {
         id: mediaId,
-        name: t.fileName || `${t.title}.${(t.fileFormat || 'WAV').toLowerCase()}`,
-        durationSec: cachedBuf ? Number(cachedBuf.duration.toFixed(2)) : t.duration || 24,
+        name: `${t.title}.${(t.fileFormat || 'WAV').toLowerCase()}`,
+        durationSec: t.duration || 24,
         sizeBytes: t.fileSizeBytes || 4_400_000,
         format: t.fileFormat || 'WAV',
         sourceTrackId: t.id,
         audioUrl: t.audioUrl,
-        peaks: cachedPeaks,
+        peaks: decodedPeaksCache.get(mediaId) ?? generatePeaks(t.title, 96),
         normalizeGain: decodedNormalizeCache.get(mediaId) ?? 1.15,
         color: TRACK_COLORS[idx % TRACK_COLORS.length],
       };
     });
 
-    const seededClips: DawClip[] = seededMedia.slice(0, 3).map((m, idx) => {
-      const trimDur = Math.min(24, m.durationSec);
-      return {
-        id: `clip-init-${idx + 1}`,
-        trackId: seededTracks[idx].id,
-        mediaId: m.id,
-        name: m.name.replace(/\.[^/.]+$/, ''),
-        startSec: idx === 0 ? 0 : idx === 1 ? 4 : 2,
-        trimStartSec: 0,
-        durationSec: trimDur,
-        maxMediaDurationSec: m.durationSec,
-        volume: 0.9,
-        pan: 0,
-        fadeInSec: idx === 2 ? 1.5 : 0,
-        fadeOutSec: 0.8,
-        normalize: false,
-        peaks:
-          m.peaks.length > 0
-            ? slicePeaksForClip(m.peaks, 0, trimDur, m.durationSec)
-            : [],
-        color: TRACK_COLORS[idx % TRACK_COLORS.length],
-      };
-    });
+    const seededClips: DawClip[] = seededMedia.slice(0, 3).map((m, idx) => ({
+      id: `clip-init-${idx + 1}`,
+      trackId: seededTracks[idx].id,
+      mediaId: m.id,
+      name: m.name.replace(/\.[^/.]+$/, ''),
+      startSec: idx === 0 ? 0 : idx === 1 ? 4 : 2,
+      trimStartSec: 0,
+      durationSec: Math.min(24, m.durationSec),
+      maxMediaDurationSec: m.durationSec,
+      volume: 0.9,
+      pan: 0,
+      fadeInSec: idx === 2 ? 1.5 : 0,
+      fadeOutSec: 0.8,
+      normalize: false,
+      peaks: m.peaks,
+      color: TRACK_COLORS[idx % TRACK_COLORS.length],
+    }));
 
     return { seededTracks, seededMedia, seededClips };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -132,11 +123,13 @@ export function MixingPage() {
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [carryPoints, setCarryPoints] = useState(false);
   const [zoom, setZoom] = useState(1);
-  const [showMixer, setShowMixer] = useState(false);
+  const [showMixer, setShowMixer] = useState(true);
   const [showMediaPanel, setShowMediaPanel] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
   );
-  const [showInspectorPanel, setShowInspectorPanel] = useState(false);
+  const [showInspectorPanel, setShowInspectorPanel] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1200 : true
+  );
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [lastSavedLabel, setLastSavedLabel] = useState<string | null>(null);
 
@@ -146,7 +139,7 @@ export function MixingPage() {
   const [trackLevels, setTrackLevels] = useState<Record<string, number>>({});
   const [masterLevel, setMasterLevel] = useState(0);
 
-  // Audio refs backed by shared AudioContext & global buffer cache
+  // Audio refs backed by shared AudioContext & persistent decoded buffer cache
   const masterGainRef = useRef<GainNode | null>(null);
   const masterAnalyserRef = useRef<AnalyserNode | null>(null);
   const trackNodesRef = useRef<Map<string, ActiveTrackNodes>>(new Map());
@@ -204,50 +197,74 @@ export function MixingPage() {
     setRedoStack([]);
   }, []);
 
-  // On-demand decode ONLY for tracks currently active in Deck A, Deck B, Timeline clips, or uploads (avoids decoding all 22+ tracks up front)
-  const clipMediaIdsKey = useMemo(
-    () => Array.from(new Set(clips.map((c) => c.mediaId))).sort().join(','),
-    [clips]
-  );
-
-  // Cleanly stop & release DAW Web Audio nodes on unmount (preserve shared AudioContext)
-  const stopMixEngine = useCallback(() => {
-    trackNodesRef.current.forEach((nodes) => {
-      nodes.sources.forEach((src) => {
-        try {
-          src.stop();
-          src.disconnect();
-        } catch {
-          // already ended
+  // Decode real PCM AudioBuffer waveforms for initial/newly added media using shared cache
+  useEffect(() => {
+    let cancelled = false;
+    const decodeAll = async () => {
+      const ctx = getSharedDecodeContext();
+      for (const media of mediaItems) {
+        if (
+          decodedAudioBufferCache.has(media.id) ||
+          failedAudioDecodeIds.has(media.id) ||
+          inFlightDecodeRef.current.has(media.id)
+        ) {
+          continue;
         }
-      });
-      try {
-        nodes.gain.disconnect();
-        nodes.panner.disconnect();
-        nodes.analyser.disconnect();
-      } catch {
-        // ignore
+        inFlightDecodeRef.current.add(media.id);
+        try {
+          const buf = await decodeMediaBuffer(ctx, media, catalogTracks);
+          inFlightDecodeRef.current.delete(media.id);
+          if (!buf || cancelled) continue;
+
+          decodedAudioBufferCache.set(media.id, buf);
+          const realPeaks = extractRealWaveformPeaks(buf, 240);
+          const normGain = computeNormalizeGain(buf);
+          decodedPeaksCache.set(media.id, realPeaks);
+          decodedNormalizeCache.set(media.id, normGain);
+          if (cancelled) return;
+
+          setAudioBuffers((prev) => ({ ...prev, [media.id]: buf }));
+
+          setMediaItems((prev) =>
+            prev.map((m) =>
+              m.id === media.id
+                ? {
+                    ...m,
+                    durationSec: Number(buf.duration.toFixed(2)),
+                    peaks: realPeaks,
+                    normalizeGain: normGain,
+                  }
+                : m
+            )
+          );
+          setClips((prev) =>
+            prev.map((c) =>
+              c.mediaId === media.id
+                ? {
+                    ...c,
+                    maxMediaDurationSec: Number(buf.duration.toFixed(2)),
+                    durationSec: Math.min(c.durationSec, Number(buf.duration.toFixed(2))),
+                    peaks: slicePeaksForClip(
+                      realPeaks,
+                      c.trimStartSec,
+                      Math.min(c.durationSec, buf.duration),
+                      buf.duration
+                    ),
+                  }
+                : c
+            )
+          );
+        } catch {
+          inFlightDecodeRef.current.delete(media.id);
+          failedAudioDecodeIds.add(media.id);
+        }
       }
-    });
-    trackNodesRef.current.clear();
-
-    try {
-      masterGainRef.current?.disconnect();
-      masterAnalyserRef.current?.disconnect();
-    } catch {
-      // ignore
-    }
-    masterGainRef.current = null;
-    masterAnalyserRef.current = null;
-
-    if (rafRef.current) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-    setIsPlayingMix(false);
-    setTrackLevels({});
-    setMasterLevel(0);
-  }, []);
+    };
+    void decodeAll();
+    return () => {
+      cancelled = true;
+    };
+  }, [mediaItems, catalogTracks]);
 
   // Sync tracks pushed via "Mix" button in Home/Library
   useEffect(() => {
@@ -335,143 +352,43 @@ export function MixingPage() {
 
   const hasSolo = useMemo(() => dawTracks.some((t) => t.solo), [dawTracks]);
 
-  const knownCatalogIdsRef = useRef<Set<string>>(
-    new Set(initialData.seededMedia.map((m) => m.sourceTrackId).filter((x): x is string => Boolean(x)))
-  );
-  // Automatically sync tracks uploaded in Home / Library / Studio into DJ & DAW Media Library
-  useEffect(() => {
-    const newLibTracks = catalogTracks.filter((t) => !knownCatalogIdsRef.current.has(t.id));
-    if (newLibTracks.length === 0) return;
-    newLibTracks.forEach((t) => knownCatalogIdsRef.current.add(t.id));
-
-    setMediaItems((prev) => {
-      const additions: DawMediaItem[] = newLibTracks.map((t, idx) => ({
-        id: `media-${t.id}`,
-        name: t.fileName || `${t.title}.${(t.fileFormat || 'MP3').toLowerCase()}`,
-        durationSec: t.duration || 24,
-        sizeBytes: t.fileSizeBytes || 3_500_000,
-        format: t.fileFormat || 'AUDIO',
-        sourceTrackId: t.id,
-        audioUrl: t.audioUrl,
-        peaks: [],
-        normalizeGain: 1.15,
-        color: TRACK_COLORS[(prev.length + idx) % TRACK_COLORS.length],
-      }));
-      return [...additions, ...prev];
-    });
-  }, [catalogTracks]);
-
-  // Dual-Deck DJ Web Audio Engine
-  const handleBeforeDjPlay = useCallback(() => {
-    pausePlayback();
-    stopMixEngine();
-  }, [pausePlayback, stopMixEngine]);
-
-  const handleDjAudioError = useCallback(
-    (deckId: DeckId, message: string) => {
-      addNotification(`Deck ${deckId} Audio Issue`, message, 'mix');
-    },
-    [addNotification]
-  );
-
-  const dj = useDjConsoleEngine({
-    catalogTracks,
-    masterVolume,
-    masterMuted,
-    onBeforeDjPlay: handleBeforeDjPlay,
-    globalIsPlaying,
-    onAudioError: handleDjAudioError,
-  });
-
-  // Pre-load Deck A and Deck B cleanly once on mount
-  const didInitDecksRef = useRef(false);
-  useEffect(() => {
-    if (didInitDecksRef.current || mediaItems.length === 0) return;
-    didInitDecksRef.current = true;
-    dj.loadTrackToDeck('A', mediaItems[0]);
-    const deckBMedia = mediaItems[2] ?? mediaItems[1] ?? mediaItems[0];
-    dj.loadTrackToDeck('B', deckBMedia);
-  }, [mediaItems, dj]);
-
-  // Decode real PCM AudioBuffer waveforms on demand ONLY for Deck A, Deck B, or Timeline clips
-  const deckAMediaId = dj.decks.A.mediaId;
-  const deckBMediaId = dj.decks.B.mediaId;
-
-  useEffect(() => {
-    let cancelled = false;
-    const activeIds = new Set<string>(
-      clipMediaIdsKey ? clipMediaIdsKey.split(',').filter(Boolean) : []
-    );
-    if (deckAMediaId) activeIds.add(deckAMediaId);
-    if (deckBMediaId) activeIds.add(deckBMediaId);
-
-    const targets = mediaItems.filter(
-      (m) =>
-        (activeIds.has(m.id) || m.isRecording) &&
-        !decodedAudioBufferCache.has(m.id) &&
-        !failedAudioDecodeIds.has(m.id) &&
-        !inFlightDecodeRef.current.has(m.id)
-    );
-    if (targets.length === 0) return;
-
-    const decodeNeeded = async () => {
-      const ctx = getSharedDecodeContext();
-      for (const media of targets) {
-        if (cancelled || decodedAudioBufferCache.has(media.id)) continue;
-        inFlightDecodeRef.current.add(media.id);
+  const stopMixEngine = useCallback(() => {
+    trackNodesRef.current.forEach((nodes) => {
+      nodes.sources.forEach((src) => {
         try {
-          const buf = await decodeMediaBuffer(ctx, media, catalogTracks);
-          inFlightDecodeRef.current.delete(media.id);
-          if (!buf || cancelled) continue;
-
-          decodedAudioBufferCache.set(media.id, buf);
-          const realPeaks = extractRealWaveformPeaks(buf, 240);
-          const normGain = computeNormalizeGain(buf);
-          decodedPeaksCache.set(media.id, realPeaks);
-          decodedNormalizeCache.set(media.id, normGain);
-          if (cancelled) return;
-
-          setAudioBuffers((prev) => ({ ...prev, [media.id]: buf }));
-          setMediaItems((prev) =>
-            prev.map((m) =>
-              m.id === media.id
-                ? {
-                    ...m,
-                    durationSec: Number(buf.duration.toFixed(2)),
-                    peaks: realPeaks,
-                    normalizeGain: normGain,
-                  }
-                : m
-            )
-          );
-          setClips((prev) =>
-            prev.map((c) =>
-              c.mediaId === media.id
-                ? {
-                    ...c,
-                    maxMediaDurationSec: Number(buf.duration.toFixed(2)),
-                    durationSec: Math.min(c.durationSec, Number(buf.duration.toFixed(2))),
-                    peaks: slicePeaksForClip(
-                      realPeaks,
-                      c.trimStartSec,
-                      Math.min(c.durationSec, buf.duration),
-                      buf.duration
-                    ),
-                  }
-                : c
-            )
-          );
+          src.stop();
+          src.disconnect();
         } catch {
-          inFlightDecodeRef.current.delete(media.id);
-          failedAudioDecodeIds.add(media.id);
+          // already ended
         }
+      });
+      try {
+        nodes.gain.disconnect();
+        nodes.panner.disconnect();
+        nodes.analyser.disconnect();
+      } catch {
+        // ignore
       }
-    };
-    void decodeNeeded();
-    return () => {
-      cancelled = true;
-    };
-  }, [mediaItems, catalogTracks, deckAMediaId, deckBMediaId, clipMediaIdsKey]);
+    });
+    trackNodesRef.current.clear();
+
+    try {
+      masterGainRef.current?.disconnect();
+      masterAnalyserRef.current?.disconnect();
+    } catch {
+      // ignore
+    }
+    masterGainRef.current = null;
+    masterAnalyserRef.current = null;
+
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    setIsPlayingMix(false);
+    setTrackLevels({});
+    setMasterLevel(0);
+  }, []);
 
   // Stop DAW engine when global BottomPlayer starts playing
   useEffect(() => {
@@ -480,7 +397,7 @@ export function MixingPage() {
     }
   }, [globalIsPlaying, isPlayingMix, stopMixEngine]);
 
-  // Cleanup DAW playback & recorder on unmount (preserve shared AudioContext)
+  // Cleanup Web Audio & recorder on unmount (preserve shared AudioContext)
   useEffect(() => {
     return () => {
       stopMixEngine();
@@ -517,7 +434,6 @@ export function MixingPage() {
 
   const startMixPlayback = useCallback(
     async (fromSec = playheadSec) => {
-      dj.pauseBothDecks();
       pausePlayback();
       stopMixEngine();
       if (clips.length === 0) return;
@@ -947,8 +863,6 @@ export function MixingPage() {
     const uploaded = await uploadAudioFiles(files);
     if (uploaded.length === 0) return;
 
-    uploaded.forEach((u) => knownCatalogIdsRef.current.add(u.id));
-
     const newItems: DawMediaItem[] = uploaded.map((u, idx) => ({
       id: `media-${u.id}`,
       name: u.fileName || `${u.title}.${(u.fileFormat || 'MP3').toLowerCase()}`,
@@ -957,7 +871,7 @@ export function MixingPage() {
       format: u.fileFormat || 'AUDIO',
       sourceTrackId: u.id,
       audioUrl: u.audioUrl,
-      peaks: [],
+      peaks: generatePeaks(u.title, 96),
       normalizeGain: 1.15,
       color: TRACK_COLORS[(mediaItems.length + idx) % TRACK_COLORS.length],
     }));
@@ -1014,17 +928,13 @@ export function MixingPage() {
 
   const handleCleanUpUnused = () => {
     const usedIds = new Set(clips.map((c) => c.mediaId));
-    if (dj.decks.A.mediaId) usedIds.add(dj.decks.A.mediaId);
-    if (dj.decks.B.mediaId) usedIds.add(dj.decks.B.mediaId);
     const toRemove = mediaItems.filter((m) => !usedIds.has(m.id));
     if (toRemove.length === 0) return;
-
     toRemove.forEach((m) => {
       if (m.isRecording && m.audioUrl) {
         URL.revokeObjectURL(m.audioUrl);
       }
     });
-
     setMediaItems((prev) => prev.filter((m) => usedIds.has(m.id)));
     addNotification(
       'Media Cleaned Up',
@@ -1067,7 +977,7 @@ export function MixingPage() {
         const url = URL.createObjectURL(blob);
         const recNum = mediaItems.filter((m) => m.isRecording).length + 1;
         let durationSec = 4;
-        let peaks: number[] = [];
+        let peaks = generatePeaks(`Rec-${recNum}`, 96);
         let normalizeGain = 1.2;
 
         try {
@@ -1263,39 +1173,10 @@ export function MixingPage() {
     ? mediaItems.find((m) => m.id === selectedClip.mediaId) ?? null
     : null;
 
-  const deckAMedia = dj.decks.A.mediaId
-    ? mediaItems.find((m) => m.id === dj.decks.A.mediaId) ?? null
-    : null;
-  const deckBMedia = dj.decks.B.mediaId
-    ? mediaItems.find((m) => m.id === dj.decks.B.mediaId) ?? null
-    : null;
-
-  const handlePrevNextDeckTrack = useCallback(
-    (deckId: DeckId, dir: -1 | 1) => {
-      if (mediaItems.length === 0) return;
-      const curId = dj.decks[deckId].mediaId;
-      const curIdx = Math.max(0, mediaItems.findIndex((m) => m.id === curId));
-      const nextIdx = (curIdx + dir + mediaItems.length) % mediaItems.length;
-      dj.loadTrackToDeck(deckId, mediaItems[nextIdx]);
-    },
-    [mediaItems, dj]
-  );
-
-  const effectiveMasterMeter =
-    dj.decks.A.isPlaying || dj.decks.B.isPlaying
-      ? dj.masterMeter
-      : {
-          left: masterLevel,
-          right: masterLevel * 0.94,
-          peakLeft: masterLevel,
-          peakRight: masterLevel * 0.94,
-          clip: masterLevel >= 0.94,
-        };
-
   return (
     <div
-      className={`daw-workstation flex flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0B0D13]/95 shadow-2xl ${
-        isFullscreen ? 'fixed inset-x-0 top-0 bottom-[67px] md:bottom-[49px] z-40 rounded-none border-0' : 'w-full'
+      className={`daw-workstation flex flex-col overflow-hidden ${
+        isFullscreen ? 'fixed inset-x-0 top-0 bottom-[67px] md:bottom-[49px] z-40' : 'h-full w-full'
       }`}
     >
       {/* Hidden File Input triggered by File -> Import */}
@@ -1313,7 +1194,7 @@ export function MixingPage() {
         }}
       />
 
-      {/* TOP: Studio title, Project name, File/Edit/View/Help, Save, Shortcuts, Export & Timeline Transport */}
+      {/* Top Menu & Editing Toolbar matching Reference Image 2 */}
       <DawTopMenus
         projectName={projectName}
         onChangeProjectName={setProjectName}
@@ -1369,208 +1250,77 @@ export function MixingPage() {
         }}
       />
 
-      {/* Workspace Grid: Side Panel (Media Library) | Main DJ Console + Bottom Multitrack | Optional Inspector */}
+      {/* Three-Column Layout: Full-height Media (Left) | Timeline + Mixer (Center) | Full-height Properties (Right) */}
       <div
-        className={`grid min-h-0 flex-1 ${
+        className={`grid min-h-0 flex-1 overflow-y-auto lg:overflow-hidden ${
           showMediaPanel && showInspectorPanel
-            ? 'grid-cols-1 lg:grid-cols-[224px_1fr_248px] 2xl:grid-cols-[248px_1fr_256px]'
+            ? 'grid-cols-1 lg:grid-cols-[232px_1fr_262px]'
             : showMediaPanel
-              ? 'grid-cols-1 lg:grid-cols-[228px_1fr] 2xl:grid-cols-[248px_1fr]'
+              ? 'grid-cols-1 lg:grid-cols-[232px_1fr]'
               : showInspectorPanel
-                ? 'grid-cols-1 lg:grid-cols-[1fr_256px]'
+                ? 'grid-cols-1 lg:grid-cols-[1fr_262px]'
                 : 'grid-cols-1'
         }`}
       >
-        {/* SIDE PANEL: Media Library, Search, Uploaded Audio, Track Details */}
         {showMediaPanel && (
           <DawMediaLibrary
             mediaItems={mediaItems}
-            catalogTracks={catalogTracks}
             clips={clips}
             tracks={dawTracks}
-            loadedDeckAMediaId={dj.decks.A.mediaId}
-            loadedDeckBMediaId={dj.decks.B.mediaId}
             onUploadFiles={(files) => void handleUploadMediaFiles(files)}
             onInsertMediaToTrack={(media) => handleInsertMediaToTrack(media)}
-            onLoadMediaToDeck={(deckId, media) => {
-              dj.loadTrackToDeck(deckId, media);
-              addNotification('Track Loaded', `Loaded "${media.name}" onto Deck ${deckId}.`, 'mix');
-            }}
             onCleanUpUnused={handleCleanUpUnused}
           />
         )}
 
-        {/* CENTER WORKSPACE: Dual Decks + Center Mixer (Top) & Master Mixer + VU + Multitrack Timeline (Bottom) */}
-        <div className="flex min-w-0 min-h-0 flex-col overflow-y-auto">
-          {/* MAIN + CENTER: Deck A | Center Mixer (XFader, Ch Vol, 3-Band EQ, Filter, Gain) | Deck B */}
-          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_240px_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,1fr)_258px_minmax(0,1fr)] gap-2 p-2.5 bg-gradient-to-b from-[#0C0F18] via-[#090B12] to-[#0A0C10]">
-            <DjDeckUnit
-              deck={dj.decks.A}
-              audioBuffer={deckAMedia ? audioBuffers[deckAMedia.id] : undefined}
-              fallbackPeaks={deckAMedia?.peaks}
-              mediaItems={mediaItems}
-              onTogglePlay={() => void dj.togglePlayDeck('A', mediaItems)}
-              onStop={() => dj.stopDeck('A')}
-              onSeek={(sec) => dj.seekDeck('A', sec)}
-              onCue={() => dj.handleCueButton('A')}
-              onSetCue={() => dj.setCuePointAtPlayhead('A')}
-              onSync={() => dj.syncDeckBpm('A')}
-              onTriggerHotCue={(slot) => dj.triggerHotCue('A', slot)}
-              onClearHotCue={(slot) => dj.clearHotCue('A', slot)}
-              onToggleLoop={(beats) => dj.toggleBeatLoop('A', beats)}
-              onChangeTempo={(pct) => dj.updateDeckParam('A', 'tempoPct', pct)}
-              onToggleKeyLock={() => dj.updateDeckParam('A', 'keyLock', !dj.decks.A.keyLock)}
-              keyLockSupported={dj.keyLockSupported}
-              onToggleVinylMode={() => dj.updateDeckParam('A', 'vinylMode', !dj.decks.A.vinylMode)}
-              onGrabJog={(isVinyl) => dj.grabJog('A', isVinyl)}
-              onScratchDelta={(delta, vel, isVinyl) => dj.scratchDeck('A', delta, vel, isVinyl)}
-              onReleaseJog={() => dj.releaseJog('A')}
-              onPrevNextTrack={(dir) => handlePrevNextDeckTrack('A', dir)}
-              onDropMediaOnDeck={(mediaId) => {
-                const m = mediaItems.find((item) => item.id === mediaId);
-                if (m) dj.loadTrackToDeck('A', m);
-              }}
-              onAddDeckToTimeline={() => {
-                if (deckAMedia) handleInsertMediaToTrack(deckAMedia, dawTracks[0]?.id);
-              }}
-            />
+        {/* Center Column: Multi-Track Timeline (top) + Mixer Console (bottom) */}
+        <div className="flex min-w-0 min-h-0 flex-col overflow-hidden">
+          <DawTimeline
+            tracks={dawTracks}
+            clips={clips}
+            mediaItems={mediaItems}
+            audioBuffers={audioBuffers}
+            selectedClipId={selectedClipId}
+            selectedTrackId={selectedTrackId}
+            playheadSec={playheadSec}
+            zoom={zoom}
+            snapEnabled={snapEnabled}
+            timelineDurationSec={projectDurationSec}
+            onSelectClip={setSelectedClipId}
+            onSelectTrack={setSelectedTrackId}
+            onSeekPlayhead={(sec) => {
+              setPlayheadSec(sec);
+              if (isPlayingMix) void startMixPlayback(sec);
+            }}
+            onAddTrack={handleAddTrack}
+            onUpdateTrack={handleUpdateTrack}
+            onDeleteTrack={handleDeleteTrack}
+            onDuplicateForAltDrag={handleDuplicateForAltDrag}
+            onLiveChangeClip={handleLiveChangeClip}
+            onCommitClipTransform={handleCommitClipTransform}
+            onDropMediaOnTrack={(mediaId, trackId, startSec) => {
+              const media = mediaItems.find((m) => m.id === mediaId);
+              if (media) handleInsertMediaToTrack(media, trackId, startSec);
+            }}
+            onSplitClip={(clipId) => handleSplitClip(clipId)}
+            onDuplicateClip={handleDuplicateClip}
+            onDeleteClip={handleDeleteClip}
+          />
 
-            <DjCenterMixer
-              deckA={dj.decks.A}
-              deckB={dj.decks.B}
-              crossfader={dj.crossfader}
-              meterA={dj.meterA}
-              meterB={dj.meterB}
-              onChangeCrossfader={dj.setCrossfader}
-              onChangeVolume={(id, vol) => dj.updateDeckParam(id, 'volume', vol)}
-              onChangeGainDb={(id, db) => dj.updateDeckParam(id, 'gainDb', db)}
-              onChangeEq={dj.updateDeckEq}
-              onChangeFilter={(id, val) => dj.updateDeckParam(id, 'filterValue', val)}
-            />
-
-            <DjDeckUnit
-              deck={dj.decks.B}
-              audioBuffer={deckBMedia ? audioBuffers[deckBMedia.id] : undefined}
-              fallbackPeaks={deckBMedia?.peaks}
-              mediaItems={mediaItems}
-              onTogglePlay={() => void dj.togglePlayDeck('B', mediaItems)}
-              onStop={() => dj.stopDeck('B')}
-              onSeek={(sec) => dj.seekDeck('B', sec)}
-              onCue={() => dj.handleCueButton('B')}
-              onSetCue={() => dj.setCuePointAtPlayhead('B')}
-              onSync={() => dj.syncDeckBpm('B')}
-              onTriggerHotCue={(slot) => dj.triggerHotCue('B', slot)}
-              onClearHotCue={(slot) => dj.clearHotCue('B', slot)}
-              onToggleLoop={(beats) => dj.toggleBeatLoop('B', beats)}
-              onChangeTempo={(pct) => dj.updateDeckParam('B', 'tempoPct', pct)}
-              onToggleKeyLock={() => dj.updateDeckParam('B', 'keyLock', !dj.decks.B.keyLock)}
-              keyLockSupported={dj.keyLockSupported}
-              onToggleVinylMode={() => dj.updateDeckParam('B', 'vinylMode', !dj.decks.B.vinylMode)}
-              onGrabJog={(isVinyl) => dj.grabJog('B', isVinyl)}
-              onScratchDelta={(delta, vel, isVinyl) => dj.scratchDeck('B', delta, vel, isVinyl)}
-              onReleaseJog={() => dj.releaseJog('B')}
-              onPrevNextTrack={(dir) => handlePrevNextDeckTrack('B', dir)}
-              onDropMediaOnDeck={(mediaId) => {
-                const m = mediaItems.find((item) => item.id === mediaId);
-                if (m) dj.loadTrackToDeck('B', m);
-              }}
-              onAddDeckToTimeline={() => {
-                if (deckBMedia) handleInsertMediaToTrack(deckBMedia, dawTracks[1]?.id ?? dawTracks[0]?.id);
-              }}
-            />
-          </div>
-
-          {/* BOTTOM: Master Mixer & Stereo Peak-Hold VU Meters + Multitrack Waveform Timeline */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-y border-white/[0.08] bg-[#101219] px-3 py-1.5">
-            <div className="flex items-center gap-3">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-white">
-                Master Output
-              </span>
-              <button
-                type="button"
-                onClick={() => setMasterMuted((m) => !m)}
-                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold transition ${
-                  masterMuted
-                    ? 'border-rose-500/50 bg-rose-500/20 text-rose-300'
-                    : 'border-white/10 bg-[#181B25] text-[#D1D5DB] hover:text-white'
-                }`}
-                aria-label={masterMuted ? 'Unmute Master Output' : 'Mute Master Output'}
-              >
-                {masterMuted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
-                <span>{masterMuted ? 'MUTED' : `${Math.round(masterVolume * 100)}%`}</span>
-              </button>
-              <input
-                type="range"
-                min={0}
-                max={1.2}
-                step={0.02}
-                value={masterVolume}
-                onChange={(e) => setMasterVolume(Number(e.target.value))}
-                aria-label="Master output volume"
-                className="w-24 sm:w-32 accent-cyan-400 cursor-pointer"
-              />
-            </div>
-
-            <div className="w-full sm:w-64">
-              <StereoVuMeter
-                reading={effectiveMasterMeter}
-                label="MASTER VU"
-                segments={18}
-                orientation="horizontal"
-              />
-            </div>
-          </div>
-
-          {/* Multitrack DAW Timeline Editing Workspace */}
-          <div className="min-h-[250px] flex flex-col">
-            <DawTimeline
+          {showMixer && (
+            <DawMixerConsole
               tracks={dawTracks}
-              clips={clips}
-              mediaItems={mediaItems}
-              audioBuffers={audioBuffers}
-              selectedClipId={selectedClipId}
-              selectedTrackId={selectedTrackId}
-              playheadSec={playheadSec}
-              zoom={zoom}
-              snapEnabled={snapEnabled}
-              timelineDurationSec={projectDurationSec}
-              onSelectClip={setSelectedClipId}
-              onSelectTrack={setSelectedTrackId}
-              onSeekPlayhead={(sec) => {
-                setPlayheadSec(sec);
-                if (isPlayingMix) void startMixPlayback(sec);
-              }}
-              onAddTrack={handleAddTrack}
+              masterVolume={masterVolume}
+              masterMuted={masterMuted}
+              trackLevels={trackLevels}
+              masterLevel={masterLevel}
               onUpdateTrack={handleUpdateTrack}
-              onDeleteTrack={handleDeleteTrack}
-              onDuplicateForAltDrag={handleDuplicateForAltDrag}
-              onLiveChangeClip={handleLiveChangeClip}
-              onCommitClipTransform={handleCommitClipTransform}
-              onDropMediaOnTrack={(mediaId, trackId, startSec) => {
-                const media = mediaItems.find((m) => m.id === mediaId);
-                if (media) handleInsertMediaToTrack(media, trackId, startSec);
-              }}
-              onSplitClip={(clipId) => handleSplitClip(clipId)}
-              onDuplicateClip={handleDuplicateClip}
-              onDeleteClip={handleDeleteClip}
+              onChangeMasterVolume={setMasterVolume}
+              onToggleMasterMute={() => setMasterMuted((m) => !m)}
             />
-
-            {showMixer && (
-              <DawMixerConsole
-                tracks={dawTracks}
-                masterVolume={masterVolume}
-                masterMuted={masterMuted}
-                trackLevels={trackLevels}
-                masterLevel={masterLevel}
-                onUpdateTrack={handleUpdateTrack}
-                onChangeMasterVolume={setMasterVolume}
-                onToggleMasterMute={() => setMasterMuted((m) => !m)}
-              />
-            )}
-          </div>
+          )}
         </div>
 
-        {/* Optional Properties Inspector Drawer */}
         {showInspectorPanel && (
           <DawPropertiesInspector
             selectedClip={selectedClip}
@@ -1585,18 +1335,18 @@ export function MixingPage() {
         )}
       </div>
 
-      {/* Bottom DAW & DJ Status Bar */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] bg-[#101218] px-3 py-1 text-[10px] text-[#6B7280]">
+      {/* Bottom DAW Status Bar matching Reference Image 2 */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] bg-[#121317] px-3 py-1 text-[11px] text-[#6B7280]">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 text-[9px] font-bold text-cyan-300">
-            PRO DJ + DAW
+          <span className="rounded bg-[#1F2128] px-1.5 py-0.5 text-[10px] font-semibold text-[#D1D5DB]">
+            Clip
           </span>
           <span className="truncate">
-            Drag platter to scratch · Outer rim bends pitch · Click waveform to seek · Drag tracks onto Decks A/B or Timeline
+            Drag moves · Drag an edge to trim · Alt + drag copies · S splits at the playhead
           </span>
         </div>
         <div className="font-mono text-[10px] text-[#9CA3AF] shrink-0">
-          44.1 kHz · {dawTracks.length} tracks · {dj.decks.A.keyLock ? 'KeyLock Ready' : 'Vinyl Pitch'}
+          44.1 kHz · {dawTracks.length} tracks · Length {formatTime(Math.ceil(projectDurationSec))}
         </div>
       </div>
     </div>

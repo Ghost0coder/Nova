@@ -47,12 +47,12 @@ function NovaShell() {
   const isMixingWorkspace = activePage === 'mixing';
 
   return (
-    <div className="nova-app-shell">
-      <TopNav />
+    <div className={isMixingWorkspace ? 'min-h-screen bg-[#0F1013] text-[#E5E7EB]' : 'nova-app-shell'}>
+      {!isMixingWorkspace && <TopNav />}
       <main
         className={
           isMixingWorkspace
-            ? 'mx-auto w-full max-w-[1600px] min-h-[calc(100vh-114px)] px-2.5 pt-2 pb-[76px] md:pb-[56px]'
+            ? 'w-full h-[calc(100vh-67px)] md:h-[calc(100vh-49px)] overflow-hidden p-0'
             : 'mx-auto max-w-[1440px] px-4 pt-6 pb-24 sm:px-6 sm:pt-8 md:pb-20'
         }
       >
