@@ -249,6 +249,25 @@ input[type='range'].tw-slider:hover::-webkit-slider-thumb {
   margin-top: -3.5px;
 }
 
+/* Studio Mixer charcoal DAW styling matching professional desktop workstation */
+.daw-workstation {
+  background-color: #0f1013;
+  color: #e5e7eb;
+}
+
+.daw-workstation input[type='range'].tw-slider::-webkit-slider-runnable-track {
+  height: 4px;
+}
+
+.daw-workstation input[type='range'].tw-slider::-webkit-slider-thumb {
+  height: 12px;
+  width: 12px;
+  background: #e5e7eb;
+  border: 2px solid #181a1f;
+  margin-top: -4px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
 /* Subtle animated waveform bars */
 @keyframes tw-wave {
   0%, 100% {

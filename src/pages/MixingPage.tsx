@@ -14,9 +14,9 @@ import {
   renderDawMixToWavBlob,
   slicePeaksForClip,
 } from '../utils/dawAudio';
-import { createId, generatePeaks } from '../utils/formatTime';
+import { createId, formatTime, generatePeaks } from '../utils/formatTime';
 
-const TRACK_COLORS = ['#39C6D3', '#F36AB5', '#A66BFA', '#62C98A', '#F5B942', '#49A9E8'];
+const TRACK_COLORS = ['#5B9BD5', '#4EA87E', '#C87A53', '#9F7AEA', '#E58A17', '#38BDF8'];
 const MAX_TRACKS = 24;
 const DAW_STORAGE_KEY = 'nova_daw_saved_project_v1';
 
@@ -780,6 +780,23 @@ export function MixingPage() {
     [clips, pushSnapshot]
   );
 
+  const handleDuplicateForAltDrag = useCallback(
+    (clipId: string): DawClip | null => {
+      const source = clips.find((c) => c.id === clipId);
+      if (!source) return null;
+      pushSnapshot();
+      const dup: DawClip = {
+        ...source,
+        id: createId('clip'),
+        name: `${source.name} Copy`,
+        peaks: [...source.peaks],
+      };
+      setClips((prev) => [...prev, dup]);
+      return dup;
+    },
+    [clips, pushSnapshot]
+  );
+
   const handleDeleteClip = useCallback(
     (clipId: string) => {
       pushSnapshot();
@@ -1092,12 +1109,14 @@ export function MixingPage() {
     playheadSec,
   ]);
 
+  const selectedClipMedia = selectedClip
+    ? mediaItems.find((m) => m.id === selectedClip.mediaId) ?? null
+    : null;
+
   return (
     <div
-      className={`flex flex-col ${
-        isFullscreen
-          ? 'fixed inset-x-0 top-16 bottom-[67px] md:bottom-[49px] z-30 bg-[#070A10] p-2 sm:p-2.5 overflow-hidden'
-          : 'w-full lg:h-[calc(100vh-8.5rem)] lg:min-h-[540px] lg:overflow-hidden'
+      className={`daw-workstation flex flex-col overflow-hidden ${
+        isFullscreen ? 'fixed inset-x-0 top-0 bottom-[67px] md:bottom-[49px] z-40' : 'h-full w-full'
       }`}
     >
       {/* Hidden File Input triggered by File -> Import */}
@@ -1115,7 +1134,7 @@ export function MixingPage() {
         }}
       />
 
-      {/* Top Menu & Editing Toolbar */}
+      {/* Top Menu & Editing Toolbar matching Reference Image 2 */}
       <DawTopMenus
         projectName={projectName}
         onChangeProjectName={setProjectName}
@@ -1133,8 +1152,14 @@ export function MixingPage() {
         onToggleCarryPoints={() => setCarryPoints((c) => !c)}
         isPlaying={isPlayingMix}
         isRecording={isRecording}
-        onPlay={() => void startMixPlayback(playheadSec)}
-        onPause={stopMixEngine}
+        onRewind={() => {
+          setPlayheadSec(0);
+          if (isPlayingMix) void startMixPlayback(0);
+        }}
+        onTogglePlayPause={() => {
+          if (isPlayingMix) stopMixEngine();
+          else void startMixPlayback(playheadSec);
+        }}
         onStop={() => {
           stopMixEngine();
           setPlayheadSec(0);
@@ -1143,8 +1168,7 @@ export function MixingPage() {
         playheadSec={playheadSec}
         projectDurationSec={projectDurationSec}
         zoom={zoom}
-        onZoomIn={() => setZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
-        onZoomOut={() => setZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
+        onChangeZoom={setZoom}
         onShowAll={() => setZoom(0.75)}
         showMixer={showMixer}
         onToggleMixer={() => setShowMixer((m) => !m)}
@@ -1166,19 +1190,17 @@ export function MixingPage() {
         }}
       />
 
-      {/* Three-Panel Workspace: Media Library (Left) | Timeline (Center) | Properties (Right) */}
+      {/* Three-Column Layout: Full-height Media (Left) | Timeline + Mixer (Center) | Full-height Properties (Right) */}
       <div
-        className={`grid min-h-0 flex-1 overflow-hidden border-x border-white/10 bg-[#0A0D14] ${
-          !showMixer ? 'border-b rounded-b-2xl' : ''
-        } ${
+        className={`grid min-h-0 flex-1 overflow-y-auto lg:overflow-hidden ${
           showMediaPanel && showInspectorPanel
-            ? 'grid-cols-1 lg:grid-cols-[240px_1fr_256px]'
+            ? 'grid-cols-1 lg:grid-cols-[232px_1fr_262px]'
             : showMediaPanel
-              ? 'grid-cols-1 lg:grid-cols-[240px_1fr]'
+              ? 'grid-cols-1 lg:grid-cols-[232px_1fr]'
               : showInspectorPanel
-                ? 'grid-cols-1 lg:grid-cols-[1fr_256px]'
+                ? 'grid-cols-1 lg:grid-cols-[1fr_262px]'
                 : 'grid-cols-1'
-        } ${isFullscreen ? '' : 'min-h-[300px]'}`}
+        }`}
       >
         {showMediaPanel && (
           <DawMediaLibrary
@@ -1191,60 +1213,80 @@ export function MixingPage() {
           />
         )}
 
-        <DawTimeline
-          tracks={dawTracks}
-          clips={clips}
-          selectedClipId={selectedClipId}
-          selectedTrackId={selectedTrackId}
-          playheadSec={playheadSec}
-          zoom={zoom}
-          snapEnabled={snapEnabled}
-          timelineDurationSec={projectDurationSec}
-          onSelectClip={setSelectedClipId}
-          onSelectTrack={setSelectedTrackId}
-          onSeekPlayhead={(sec) => {
-            setPlayheadSec(sec);
-            if (isPlayingMix) void startMixPlayback(sec);
-          }}
-          onAddTrack={handleAddTrack}
-          onUpdateTrack={handleUpdateTrack}
-          onDeleteTrack={handleDeleteTrack}
-          onLiveChangeClip={handleLiveChangeClip}
-          onCommitClipTransform={handleCommitClipTransform}
-          onDropMediaOnTrack={(mediaId, trackId, startSec) => {
-            const media = mediaItems.find((m) => m.id === mediaId);
-            if (media) handleInsertMediaToTrack(media, trackId, startSec);
-          }}
-          onSplitClip={(clipId) => handleSplitClip(clipId)}
-          onDuplicateClip={handleDuplicateClip}
-          onDeleteClip={handleDeleteClip}
-        />
+        {/* Center Column: Multi-Track Timeline (top) + Mixer Console (bottom) */}
+        <div className="flex min-w-0 min-h-0 flex-col overflow-hidden">
+          <DawTimeline
+            tracks={dawTracks}
+            clips={clips}
+            selectedClipId={selectedClipId}
+            selectedTrackId={selectedTrackId}
+            playheadSec={playheadSec}
+            zoom={zoom}
+            snapEnabled={snapEnabled}
+            timelineDurationSec={projectDurationSec}
+            onSelectClip={setSelectedClipId}
+            onSelectTrack={setSelectedTrackId}
+            onSeekPlayhead={(sec) => {
+              setPlayheadSec(sec);
+              if (isPlayingMix) void startMixPlayback(sec);
+            }}
+            onAddTrack={handleAddTrack}
+            onUpdateTrack={handleUpdateTrack}
+            onDeleteTrack={handleDeleteTrack}
+            onDuplicateForAltDrag={handleDuplicateForAltDrag}
+            onLiveChangeClip={handleLiveChangeClip}
+            onCommitClipTransform={handleCommitClipTransform}
+            onDropMediaOnTrack={(mediaId, trackId, startSec) => {
+              const media = mediaItems.find((m) => m.id === mediaId);
+              if (media) handleInsertMediaToTrack(media, trackId, startSec);
+            }}
+            onSplitClip={(clipId) => handleSplitClip(clipId)}
+            onDuplicateClip={handleDuplicateClip}
+            onDeleteClip={handleDeleteClip}
+          />
+
+          {showMixer && (
+            <DawMixerConsole
+              tracks={dawTracks}
+              masterVolume={masterVolume}
+              masterMuted={masterMuted}
+              trackLevels={trackLevels}
+              masterLevel={masterLevel}
+              onUpdateTrack={handleUpdateTrack}
+              onChangeMasterVolume={setMasterVolume}
+              onToggleMasterMute={() => setMasterMuted((m) => !m)}
+            />
+          )}
+        </div>
 
         {showInspectorPanel && (
           <DawPropertiesInspector
             selectedClip={selectedClip}
             selectedTrack={selectedClipTrack}
+            selectedMedia={selectedClipMedia}
             onUpdateClip={handleUpdateClipFromInspector}
             onToggleNormalize={handleToggleNormalize}
             onDuplicateClip={handleDuplicateClip}
             onDeleteClip={handleDeleteClip}
+            onCollapseInspector={() => setShowInspectorPanel(false)}
           />
         )}
       </div>
 
-      {/* Bottom Mixer Console */}
-      {showMixer && (
-        <DawMixerConsole
-          tracks={dawTracks}
-          masterVolume={masterVolume}
-          masterMuted={masterMuted}
-          trackLevels={trackLevels}
-          masterLevel={masterLevel}
-          onUpdateTrack={handleUpdateTrack}
-          onChangeMasterVolume={setMasterVolume}
-          onToggleMasterMute={() => setMasterMuted((m) => !m)}
-        />
-      )}
+      {/* Bottom DAW Status Bar matching Reference Image 2 */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] bg-[#121317] px-3 py-1 text-[11px] text-[#6B7280]">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="rounded bg-[#1F2128] px-1.5 py-0.5 text-[10px] font-semibold text-[#D1D5DB]">
+            Clip
+          </span>
+          <span className="truncate">
+            Drag moves · Drag an edge to trim · Alt + drag copies · S splits at the playhead
+          </span>
+        </div>
+        <div className="font-mono text-[10px] text-[#9CA3AF] shrink-0">
+          44.1 kHz · {dawTracks.length} tracks · Length {formatTime(Math.ceil(projectDurationSec))}
+        </div>
+      </div>
     </div>
   );
 }
