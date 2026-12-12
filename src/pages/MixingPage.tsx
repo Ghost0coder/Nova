@@ -20,7 +20,7 @@ import {
   renderDawMixToWavBlob,
   slicePeaksForClip,
 } from '../utils/dawAudio';
-import { createId, generatePeaks } from '../utils/formatTime';
+import { createId } from '../utils/formatTime';
 
 const TRACK_COLORS = ['#22D3EE', '#22C55E', '#A855F7', '#F97316', '#38BDF8', '#EC4899'];
 const MAX_TRACKS = 24;
@@ -52,17 +52,17 @@ export function MixingPage() {
       { id: 'daw-t3', name: 'Track 3', volume: 0.72, pan: 0.15, muted: false, solo: false, color: TRACK_COLORS[2] },
     ];
 
-    const usedCatalog = catalogTracks.slice(0, 6).filter((t): t is Track => Boolean(t));
+    const usedCatalog = catalogTracks.filter((t): t is Track => Boolean(t));
 
     const seededMedia: DawMediaItem[] = usedCatalog.map((t, idx) => ({
       id: `media-${t.id}`,
-      name: `${t.title}.${(t.fileFormat || 'WAV').toLowerCase()}`,
+      name: t.fileName || `${t.title}.${(t.fileFormat || 'WAV').toLowerCase()}`,
       durationSec: t.duration || 24,
       sizeBytes: t.fileSizeBytes || 4_400_000,
       format: t.fileFormat || 'WAV',
       sourceTrackId: t.id,
       audioUrl: t.audioUrl,
-      peaks: generatePeaks(t.title, 96),
+      peaks: [],
       normalizeGain: 1.15,
       color: TRACK_COLORS[idx % TRACK_COLORS.length],
     }));
@@ -351,11 +351,44 @@ export function MixingPage() {
     setMasterLevel(0);
   }, []);
 
+  const knownCatalogIdsRef = useRef<Set<string>>(
+    new Set(initialData.seededMedia.map((m) => m.sourceTrackId).filter((x): x is string => Boolean(x)))
+  );
+  // Automatically sync tracks uploaded in Home / Library / Studio into DJ & DAW Media Library
+  useEffect(() => {
+    const newLibTracks = catalogTracks.filter((t) => !knownCatalogIdsRef.current.has(t.id));
+    if (newLibTracks.length === 0) return;
+    newLibTracks.forEach((t) => knownCatalogIdsRef.current.add(t.id));
+
+    setMediaItems((prev) => {
+      const additions: DawMediaItem[] = newLibTracks.map((t, idx) => ({
+        id: `media-${t.id}`,
+        name: t.fileName || `${t.title}.${(t.fileFormat || 'MP3').toLowerCase()}`,
+        durationSec: t.duration || 24,
+        sizeBytes: t.fileSizeBytes || 3_500_000,
+        format: t.fileFormat || 'AUDIO',
+        sourceTrackId: t.id,
+        audioUrl: t.audioUrl,
+        peaks: [],
+        normalizeGain: 1.15,
+        color: TRACK_COLORS[(prev.length + idx) % TRACK_COLORS.length],
+      }));
+      return [...additions, ...prev];
+    });
+  }, [catalogTracks]);
+
   // Dual-Deck DJ Web Audio Engine
   const handleBeforeDjPlay = useCallback(() => {
     pausePlayback();
     stopMixEngine();
   }, [pausePlayback, stopMixEngine]);
+
+  const handleDjAudioError = useCallback(
+    (deckId: DeckId, message: string) => {
+      addNotification(`Deck ${deckId} Audio Issue`, message, 'mix');
+    },
+    [addNotification]
+  );
 
   const dj = useDjConsoleEngine({
     catalogTracks,
@@ -364,6 +397,7 @@ export function MixingPage() {
     masterMuted,
     onBeforeDjPlay: handleBeforeDjPlay,
     globalIsPlaying,
+    onAudioError: handleDjAudioError,
   });
 
   // Pre-load Deck A and Deck B cleanly once on mount
@@ -847,6 +881,8 @@ export function MixingPage() {
     const uploaded = await uploadAudioFiles(files);
     if (uploaded.length === 0) return;
 
+    uploaded.forEach((u) => knownCatalogIdsRef.current.add(u.id));
+
     const newItems: DawMediaItem[] = uploaded.map((u, idx) => ({
       id: `media-${u.id}`,
       name: u.fileName || `${u.title}.${(u.fileFormat || 'MP3').toLowerCase()}`,
@@ -855,7 +891,7 @@ export function MixingPage() {
       format: u.fileFormat || 'AUDIO',
       sourceTrackId: u.id,
       audioUrl: u.audioUrl,
-      peaks: generatePeaks(u.title, 96),
+      peaks: [],
       normalizeGain: 1.15,
       color: TRACK_COLORS[(mediaItems.length + idx) % TRACK_COLORS.length],
     }));
@@ -956,14 +992,14 @@ export function MixingPage() {
         const url = URL.createObjectURL(blob);
         const recNum = mediaItems.filter((m) => m.isRecording).length + 1;
         let durationSec = 4;
-        let peaks = generatePeaks(`Rec-${recNum}`, 96);
+        let peaks: number[] = [];
         let normalizeGain = 1.2;
 
         try {
           const ctx = audioCtxRef.current ?? new AudioContext();
           const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
           durationSec = Number(Math.max(1, buf.duration).toFixed(2));
-          peaks = extractRealWaveformPeaks(buf, 96);
+          peaks = extractRealWaveformPeaks(buf, 240);
           normalizeGain = computeNormalizeGain(buf);
           const recMediaId = createId('rec');
           bufferCacheRef.current.set(recMediaId, buf);
@@ -1297,6 +1333,7 @@ export function MixingPage() {
               fallbackPeaks={deckAMedia?.peaks}
               mediaItems={mediaItems}
               onTogglePlay={() => void dj.togglePlayDeck('A', mediaItems)}
+              onStop={() => dj.stopDeck('A')}
               onSeek={(sec) => dj.seekDeck('A', sec)}
               onCue={() => dj.handleCueButton('A')}
               onSetCue={() => dj.setCuePointAtPlayhead('A')}
@@ -1308,6 +1345,7 @@ export function MixingPage() {
               onToggleKeyLock={() => dj.updateDeckParam('A', 'keyLock', !dj.decks.A.keyLock)}
               keyLockSupported={dj.keyLockSupported}
               onToggleVinylMode={() => dj.updateDeckParam('A', 'vinylMode', !dj.decks.A.vinylMode)}
+              onGrabJog={(isVinyl) => dj.grabJog('A', isVinyl)}
               onScratchDelta={(delta, vel, isVinyl) => dj.scratchDeck('A', delta, vel, isVinyl)}
               onReleaseJog={() => dj.releaseJog('A')}
               onPrevNextTrack={(dir) => handlePrevNextDeckTrack('A', dir)}
@@ -1339,6 +1377,7 @@ export function MixingPage() {
               fallbackPeaks={deckBMedia?.peaks}
               mediaItems={mediaItems}
               onTogglePlay={() => void dj.togglePlayDeck('B', mediaItems)}
+              onStop={() => dj.stopDeck('B')}
               onSeek={(sec) => dj.seekDeck('B', sec)}
               onCue={() => dj.handleCueButton('B')}
               onSetCue={() => dj.setCuePointAtPlayhead('B')}
@@ -1350,6 +1389,7 @@ export function MixingPage() {
               onToggleKeyLock={() => dj.updateDeckParam('B', 'keyLock', !dj.decks.B.keyLock)}
               keyLockSupported={dj.keyLockSupported}
               onToggleVinylMode={() => dj.updateDeckParam('B', 'vinylMode', !dj.decks.B.vinylMode)}
+              onGrabJog={(isVinyl) => dj.grabJog('B', isVinyl)}
               onScratchDelta={(delta, vel, isVinyl) => dj.scratchDeck('B', delta, vel, isVinyl)}
               onReleaseJog={() => dj.releaseJog('B')}
               onPrevNextTrack={(dir) => handlePrevNextDeckTrack('B', dir)}

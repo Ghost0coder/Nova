@@ -29,7 +29,7 @@ export interface DjDeckState {
   gainDb: number; // -12 to +12 dB
   eq: DjEqState;
   filterValue: number; // -1 (LPF) to +1 (HPF), 0 = neutral
-  tempoPct: number; // -16 to +16 %
+  tempoPct: number; // -50 to +50 %
   keyLock: boolean;
   vinylMode: boolean; // true = platter scratches, false = bends pitch
   cuePointSec: number;
@@ -40,6 +40,7 @@ export interface DjDeckState {
   loopEndSec: number;
   jogAngleDeg: number;
   scratchVelocity: number; // deg/s when scratching
+  error?: string | null;
 }
 
 export interface DjMeterReading {
@@ -48,4 +49,12 @@ export interface DjMeterReading {
   peakLeft: number; // 0..1 peak hold
   peakRight: number; // 0..1 peak hold
   clip: boolean;
+}
+
+export interface DjAudioBandSnapshot {
+  rms: number;
+  truePeak: number;
+  lowEnergy: number;
+  midEnergy: number;
+  highEnergy: number;
 }

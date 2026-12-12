@@ -13,6 +13,7 @@ interface DjJogWheelProps {
   progressRatio: number;
   accentColor: string;
   secondaryColor: string;
+  onGrabJog?: (isVinylTouch: boolean) => void;
   onScratchDelta: (deltaDeg: number, velocityDegPerSec: number, isVinylTouch: boolean) => void;
   onReleaseJog: () => void;
   onToggleVinylMode: () => void;
@@ -34,6 +35,7 @@ export function DjJogWheel({
   progressRatio,
   accentColor,
   secondaryColor,
+  onGrabJog,
   onScratchDelta,
   onReleaseJog,
   onToggleVinylMode,
@@ -70,6 +72,7 @@ export function DjJogWheel({
     const onRim = dist > radius * 0.8;
     const isVinylTouch = vinylMode && !onRim;
 
+    onGrabJog?.(isVinylTouch);
     setIsDragging(isVinylTouch ? 'platter' : 'rim');
     dragMetaRef.current = {
       lastAngle: getPointerAngleDeg(e.clientX, e.clientY, rect),

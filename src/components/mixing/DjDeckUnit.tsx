@@ -8,6 +8,7 @@ import {
   Plus,
   Repeat,
   RotateCcw,
+  Square,
   Unlock,
 } from 'lucide-react';
 import { DawMediaItem } from '../../types/daw';
@@ -21,6 +22,7 @@ interface DjDeckUnitProps {
   fallbackPeaks?: number[];
   mediaItems: DawMediaItem[];
   onTogglePlay: () => void;
+  onStop: () => void;
   onSeek: (sec: number) => void;
   onCue: () => void;
   onSetCue: () => void;
@@ -32,6 +34,7 @@ interface DjDeckUnitProps {
   onToggleKeyLock: () => void;
   keyLockSupported: boolean;
   onToggleVinylMode: () => void;
+  onGrabJog: (isVinylTouch: boolean) => void;
   onScratchDelta: (deltaDeg: number, vel: number, isVinylTouch: boolean) => void;
   onReleaseJog: () => void;
   onPrevNextTrack: (dir: -1 | 1) => void;
@@ -53,6 +56,7 @@ export function DjDeckUnit({
   fallbackPeaks,
   mediaItems,
   onTogglePlay,
+  onStop,
   onSeek,
   onCue,
   onSetCue,
@@ -64,6 +68,7 @@ export function DjDeckUnit({
   onToggleKeyLock,
   keyLockSupported,
   onToggleVinylMode,
+  onGrabJog,
   onScratchDelta,
   onReleaseJog,
   onPrevNextTrack,
@@ -73,7 +78,9 @@ export function DjDeckUnit({
   const isA = deck.id === 'A';
   const accent = isA ? '#22D3EE' : '#EC4899';
   const secondary = isA ? '#3B82F6' : '#A855F7';
-  const effectiveBpm = deck.baseBpm * (1 + deck.tempoPct / 100);
+  const rate = Math.max(0.5, Math.min(1.8, 1 + deck.tempoPct / 100));
+  const effectiveBpm = deck.baseBpm * rate;
+  const semitoneShift = deck.keyLock ? 0 : 12 * Math.log2(rate);
   const remainingSec = Math.max(0, deck.durationSec - deck.currentTimeSec);
   const progressRatio = deck.durationSec > 0 ? deck.currentTimeSec / deck.durationSec : 0;
 
@@ -196,7 +203,7 @@ export function DjDeckUnit({
         </div>
         <div>
           <span className="block text-[8px] font-sans uppercase tracking-wider text-[#6B7280]">
-            Key {deck.keyLock ? '🔒' : ''}
+            Key {deck.keyLock ? '🔒' : `${semitoneShift >= 0 ? '+' : ''}${semitoneShift.toFixed(1)}st`}
           </span>
           <span className="text-[11px] font-bold" style={{ color: secondary }}>
             {deck.musicalKey}
@@ -326,7 +333,7 @@ export function DjDeckUnit({
             </div>
           </div>
 
-          {/* Transport Row: PLAY/PAUSE | CUE | SET | LOOP | SYNC */}
+          {/* Transport Row: PLAY/PAUSE | STOP | CUE | SET | LOOP | SYNC */}
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -334,7 +341,7 @@ export function DjDeckUnit({
               disabled={!deck.mediaId}
               data-deck-play={deck.id}
               aria-label={deck.isPlaying ? `Pause Deck ${deck.id}` : `Play Deck ${deck.id}`}
-              className="flex h-8 w-9 2xl:h-9 2xl:w-11 shrink-0 items-center justify-center rounded-lg border font-bold transition disabled:opacity-40"
+              className="flex h-8 w-8 2xl:h-9 2xl:w-10 shrink-0 items-center justify-center rounded-lg border font-bold transition disabled:opacity-40"
               style={
                 deck.isPlaying
                   ? {
@@ -351,6 +358,18 @@ export function DjDeckUnit({
               }
             >
               {deck.isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={onStop}
+              disabled={!deck.mediaId}
+              data-deck-stop={deck.id}
+              aria-label={`Stop Deck ${deck.id}`}
+              title="Stop playback and return to start"
+              className="flex h-8 w-7 2xl:h-9 2xl:w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#151822] text-[#D1D5DB] hover:border-rose-400/50 hover:text-white disabled:opacity-40 transition"
+            >
+              <Square className="h-3 w-3 fill-current" />
             </button>
 
             <button
@@ -414,6 +433,7 @@ export function DjDeckUnit({
             progressRatio={progressRatio}
             accentColor={accent}
             secondaryColor={secondary}
+            onGrabJog={onGrabJog}
             onScratchDelta={onScratchDelta}
             onReleaseJog={onReleaseJog}
             onToggleVinylMode={onToggleVinylMode}
@@ -429,8 +449,8 @@ export function DjDeckUnit({
           <div className="relative flex h-[96px] items-center justify-center">
             <input
               type="range"
-              min={-16}
-              max={16}
+              min={-50}
+              max={50}
               step={0.1}
               value={deck.tempoPct}
               onChange={(e) => onChangeTempo(Number(e.target.value))}
@@ -481,6 +501,12 @@ export function DjDeckUnit({
           </div>
         </div>
       </div>
+      {/* Error notice for unsupported / unreadable audio files */}
+      {deck.error && (
+        <div className="mt-1.5 rounded border border-rose-500/40 bg-rose-500/10 px-2 py-1 text-[10px] font-medium text-rose-300">
+          {deck.error}
+        </div>
+      )}
     </section>
   );
 }

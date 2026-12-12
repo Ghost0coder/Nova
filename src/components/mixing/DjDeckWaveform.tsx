@@ -213,34 +213,50 @@ export function DjDeckWaveform({
         peaks[i] = Math.min(1, peaks[i] * normScale);
         rmsVals[i] = Math.min(peaks[i], rmsVals[i] * normScale * 1.2);
       }
-    } else {
-      const src = fallbackPeaks && fallbackPeaks.length > 0 ? fallbackPeaks : [0.4, 0.7, 0.5, 0.8];
+    } else if (fallbackPeaks && fallbackPeaks.length > 0) {
       for (let i = 0; i < barCount; i += 1) {
         const t = viewStart + (i / barCount) * visibleWindowSec;
         const ratio = Math.max(0, Math.min(0.999, t / safeDur));
-        const val = src[Math.floor(ratio * src.length)] ?? 0.35;
+        const val = fallbackPeaks[Math.floor(ratio * fallbackPeaks.length)] ?? 0;
         peaks[i] = val;
         rmsVals[i] = val * 0.65;
       }
+    } else {
+      for (let i = 0; i < barCount; i += 1) {
+        peaks[i] = 0;
+        rmsVals[i] = 0;
+      }
     }
 
-    for (let i = 0; i < barCount; i += 1) {
-      const x = i * barStride;
-      const barTime = viewStart + (i / barCount) * visibleWindowSec;
-      const isPlayed = barTime <= currentTimeSec;
-      const peakH = Math.max(2, peaks[i] * maxHalfH);
-      const rmsH = Math.max(1.2, rmsVals[i] * maxHalfH);
+    const hasWaveData =
+      (audioBuffer && audioBuffer.numberOfChannels > 0) ||
+      Boolean(fallbackPeaks && fallbackPeaks.length > 0);
 
-      ctx.fillStyle = isPlayed ? palette.played : palette.accent;
-      ctx.globalAlpha = isPlayed ? 0.92 : 0.76;
-      ctx.fillRect(x, midY - peakH, barW, peakH * 2);
+    if (hasWaveData) {
+      for (let i = 0; i < barCount; i += 1) {
+        const x = i * barStride;
+        const barTime = viewStart + (i / barCount) * visibleWindowSec;
+        const isPlayed = barTime <= currentTimeSec;
+        const peakH = Math.max(2, peaks[i] * maxHalfH);
+        const rmsH = Math.max(1.2, rmsVals[i] * maxHalfH);
 
-      // Dual-tone inner core
-      ctx.fillStyle = isPlayed ? palette.core : palette.secondary;
-      ctx.globalAlpha = isPlayed ? 0.75 : 0.6;
-      ctx.fillRect(x, midY - rmsH, barW, rmsH * 2);
+        ctx.fillStyle = isPlayed ? palette.played : palette.accent;
+        ctx.globalAlpha = isPlayed ? 0.92 : 0.76;
+        ctx.fillRect(x, midY - peakH, barW, peakH * 2);
+
+        // Dual-tone inner core
+        ctx.fillStyle = isPlayed ? palette.core : palette.secondary;
+        ctx.globalAlpha = isPlayed ? 0.75 : 0.6;
+        ctx.fillRect(x, midY - rmsH, barW, rmsH * 2);
+      }
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
+      ctx.font = '600 10px ui-monospace, SFMono-Regular, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('Decoding real audio waveform...', width / 2, midY - 6);
+      ctx.textAlign = 'left';
     }
-    ctx.globalAlpha = 1;
 
     // 4. Cue & Hot Cue Triangles
     const drawCueFlag = (sec: number, color: string, label: string) => {
@@ -324,11 +340,11 @@ export function DjDeckWaveform({
     ctx.clearRect(0, 0, width, height);
 
     const bars = Math.max(40, Math.floor(width / 2.5));
-    const src = fallbackPeaks && fallbackPeaks.length > 0 ? fallbackPeaks : [0.4, 0.7, 0.5];
+    const src = fallbackPeaks && fallbackPeaks.length > 0 ? fallbackPeaks : [];
     for (let i = 0; i < bars; i += 1) {
       const ratio = i / bars;
-      const val = src[Math.floor(ratio * src.length)] ?? 0.35;
-      const h = Math.max(2, val * (height - 4));
+      const val = src.length > 0 ? (src[Math.floor(ratio * src.length)] ?? 0) : 0.08;
+      const h = Math.max(src.length > 0 ? 2 : 1, val * (height - 4));
       const barTime = ratio * safeDur;
       ctx.fillStyle = barTime <= currentTimeSec ? palette.accent : 'rgba(148,163,184,0.35)';
       ctx.fillRect(i * 2.5, (height - h) / 2, 1.5, h);
