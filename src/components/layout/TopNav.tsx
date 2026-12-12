@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { useTuneWave } from '../../context/TuneWaveContext';
 import { PageId } from '../../types/music';
+import { formatTime } from '../../utils/formatTime';
+import { findMatchingMood, matchesTrackQuery } from '../../utils/trackSearch';
 
 interface NavItem {
   id: PageId;
@@ -40,6 +42,8 @@ export function TopNav() {
     markAllNotificationsRead,
     profile,
     tracks,
+    getTracksForMood,
+    setSelectedMood,
     playTrack,
   } = useTuneWave();
 
@@ -62,15 +66,11 @@ export function TopNav() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const matchedMood = findMatchingMood(searchQuery);
+  const matchedMoodTracks = matchedMood ? getTracksForMood(matchedMood.id) : [];
+
   const quickResults = searchQuery.trim()
-    ? tracks
-        .filter(
-          (t) =>
-            t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            t.artist.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            t.genre.toLowerCase().includes(searchQuery.toLowerCase())
-        )
-        .slice(0, 5)
+    ? tracks.filter((t) => matchesTrackQuery(t, searchQuery)).slice(0, 6)
     : [];
 
   const initials = profile.name
@@ -158,13 +158,14 @@ export function TopNav() {
                     setSearchFocused(false);
                   }
                 }}
-                placeholder="Search tracks, genres..."
+                placeholder="Search tracks, moods, genres..."
                 className="ml-2 w-full bg-transparent text-xs text-[#CDE8DF] placeholder-[#8EB2BE]/65 focus:outline-none"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
                   className="text-[#8EB2BE] hover:text-white"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -173,8 +174,13 @@ export function TopNav() {
             </div>
 
             {searchFocused && searchQuery.trim().length > 0 && (
-              <div className="nova-surface-elevated absolute right-0 mt-2 w-72 rounded-2xl border border-white/15 p-2 shadow-2xl">
-                <div className="flex items-center justify-between px-2 py-1 text-[11px] font-semibold text-[#8EB2BE]">
+              <div
+                className="backdrop-blur-2xl absolute right-0 mt-2 w-80 rounded-2xl border border-white/15 p-2.5 shadow-2xl space-y-2"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--nova-bg-mid) 92%, #04070D)',
+                }}
+              >
+                <div className="flex items-center justify-between px-1.5 py-0.5 text-[11px] font-semibold text-[#8EB2BE]">
                   <span>Quick Results</span>
                   <button
                     type="button"
@@ -187,27 +193,71 @@ export function TopNav() {
                     View all in Library
                   </button>
                 </div>
+
+                {matchedMood && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedMood(matchedMood.id);
+                      setActivePage('home');
+                      setSearchFocused(false);
+                    }}
+                    className="nova-accent-tint flex w-full items-center gap-2.5 rounded-xl border p-2 text-left transition hover:brightness-110"
+                  >
+                    <img
+                      src={matchedMood.imageUrl}
+                      alt={matchedMood.name}
+                      className="h-9 w-9 shrink-0 rounded-lg object-cover border border-white/20"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-bold text-white">
+                        {matchedMood.name} Mood Mix
+                      </p>
+                      <p className="truncate text-[10px] text-[#CDE8DF]/80">
+                        {matchedMood.subtitle} · {matchedMoodTracks.length} songs · Apply theme
+                      </p>
+                    </div>
+                  </button>
+                )}
+
                 {quickResults.length === 0 ? (
                   <p className="px-2 py-3 text-xs text-[#8EB2BE]">No matching tracks found.</p>
                 ) : (
-                  <div className="space-y-1">
+                  <div className="max-h-72 space-y-1 overflow-y-auto">
                     {quickResults.map((track) => (
                       <button
                         key={track.id}
                         type="button"
                         onClick={() => {
-                          playTrack(track);
+                          playTrack(
+                            track,
+                            matchedMood ? matchedMoodTracks : undefined
+                          );
+                          if (matchedMood) {
+                            setSelectedMood(matchedMood.id);
+                          }
                           setSearchFocused(false);
                         }}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left hover:bg-[#304B63]/40 transition"
+                        className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left hover:bg-white/10 transition"
                       >
-                        <div className={`h-8 w-8 rounded-lg bg-gradient-to-br ${track.coverGradient} shrink-0`} />
+                        <div className={`relative h-8 w-8 overflow-hidden rounded-lg bg-gradient-to-br ${track.coverGradient} shrink-0`}>
+                          {track.artworkUrl && (
+                            <img
+                              src={track.artworkUrl}
+                              alt={track.title}
+                              className="h-full w-full object-cover"
+                            />
+                          )}
+                        </div>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-xs font-semibold text-[#CDE8DF]">{track.title}</p>
                           <p className="truncate text-[11px] text-[#8EB2BE]">
                             {track.artist} · {track.genre}
                           </p>
                         </div>
+                        <span className="font-mono text-[10px] text-[#8EB2BE] shrink-0">
+                          {formatTime(track.duration)}
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -231,7 +281,12 @@ export function TopNav() {
             </button>
 
             {notifOpen && (
-              <div className="nova-surface-elevated absolute right-0 mt-2 w-80 rounded-2xl border border-white/15 p-3 shadow-2xl">
+              <div
+                className="backdrop-blur-2xl absolute right-0 mt-2 w-80 rounded-2xl border border-white/15 p-3 shadow-2xl"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--nova-bg-mid) 92%, #04070D)',
+                }}
+              >
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#CDE8DF]">
                     Studio Notifications
@@ -306,7 +361,7 @@ export function TopNav() {
                   setMobileMenuOpen(false);
                 }
               }}
-              placeholder="Search tracks, genres..."
+              placeholder="Search tracks, moods, genres..."
               className="ml-2 w-full bg-transparent text-xs text-[#CDE8DF] focus:outline-none"
             />
           </div>
@@ -319,7 +374,7 @@ export function TopNav() {
                   type="button"
                   onClick={() => handleNavClick(id)}
                   className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${
-                    active ? 'nova-accent-pill font-bold text-white' : 'bg-[#121B2E] text-[#8EB2BE]'
+                    active ? 'nova-accent-pill font-bold text-white' : 'nova-surface text-[#8EB2BE]'
                   }`}
                 >
                   <Icon className="h-4 w-4" />

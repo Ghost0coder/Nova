@@ -18,6 +18,7 @@ import { UploadDropzone } from '../components/common/UploadDropzone';
 import { useTuneWave } from '../context/TuneWaveContext';
 import { LibrarySection } from '../types/music';
 import { formatBytes } from '../utils/formatTime';
+import { findMatchingMood, matchesTrackQuery } from '../utils/trackSearch';
 
 export function LibraryPage() {
   const {
@@ -29,6 +30,9 @@ export function LibraryPage() {
     downloads,
     searchQuery,
     setSearchQuery,
+    selectedMood,
+    setSelectedMood,
+    setActivePage,
     playTrack,
     createPlaylist,
     addTrackToPlaylist,
@@ -55,16 +59,12 @@ export function LibraryPage() {
     return ['All', ...unique];
   }, [tracks]);
 
+  const matchedMood = useMemo(() => findMatchingMood(searchQuery), [searchQuery]);
+
   const filteredSongs = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
     return tracks.filter((t) => {
       const matchesGenre = selectedGenre === 'All' || t.genre === selectedGenre;
-      const matchesQuery =
-        !q ||
-        t.title.toLowerCase().includes(q) ||
-        t.artist.toLowerCase().includes(q) ||
-        t.genre.toLowerCase().includes(q) ||
-        t.album.toLowerCase().includes(q);
+      const matchesQuery = matchesTrackQuery(t, searchQuery);
       return matchesGenre && matchesQuery;
     });
   }, [tracks, selectedGenre, searchQuery]);
@@ -182,11 +182,52 @@ export function LibraryPage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search songs, artists, genres..."
+                placeholder="Search songs, moods, artists, genres..."
                 className="ml-2.5 w-full bg-transparent text-xs text-[#CDE8DF] placeholder-[#8EB2BE]/60 focus:outline-none"
               />
             </div>
           </div>
+
+          {matchedMood && (
+            <div className="nova-accent-tint flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border p-4">
+              <div className="flex items-center gap-3">
+                <img
+                  src={matchedMood.imageUrl}
+                  alt={matchedMood.name}
+                  className="h-11 w-11 shrink-0 rounded-xl object-cover border border-white/20"
+                />
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider nova-accent-text">
+                    Mood Search Match
+                  </p>
+                  <p className="text-sm font-bold text-[#CDE8DF]">
+                    {matchedMood.name} — {matchedMood.subtitle}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {selectedMood !== matchedMood.id && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMood(matchedMood.id)}
+                    className="nova-accent-btn rounded-xl px-3.5 py-2 text-xs font-bold"
+                  >
+                    Apply {matchedMood.name} Theme
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedMood(matchedMood.id);
+                    setActivePage('home');
+                  }}
+                  className="nova-surface rounded-xl border border-white/15 px-3.5 py-2 text-xs font-semibold text-[#CDE8DF] hover:border-[var(--nova-accent)] transition"
+                >
+                  Open {matchedMood.name} Mix
+                </button>
+              </div>
+            </div>
+          )}
 
           <UploadDropzone compact />
 
@@ -209,7 +250,13 @@ export function LibraryPage() {
             ) : (
               <div className="space-y-2">
                 {filteredSongs.map((track, idx) => (
-                  <TrackRow key={track.id} track={track} index={idx} showStudioActions />
+                  <TrackRow
+                    key={track.id}
+                    track={track}
+                    index={idx}
+                    queue={filteredSongs}
+                    showStudioActions
+                  />
                 ))}
               </div>
             )}

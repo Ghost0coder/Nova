@@ -6,11 +6,12 @@ import { formatTime } from '../../utils/formatTime';
 interface TrackRowProps {
   track: Track;
   index?: number;
+  queue?: Track[];
   showStudioActions?: boolean;
   extraAction?: React.ReactNode;
 }
 
-export function TrackRow({ track, index, showStudioActions = false, extraAction }: TrackRowProps) {
+export function TrackRow({ track, index, queue, showStudioActions = false, extraAction }: TrackRowProps) {
   const {
     currentTrack,
     isPlaying,
@@ -31,7 +32,7 @@ export function TrackRow({ track, index, showStudioActions = false, extraAction 
     if (isCurrent) {
       togglePlayPause();
     } else {
-      playTrack(track);
+      playTrack(track, queue);
     }
   };
 
@@ -53,14 +54,31 @@ export function TrackRow({ track, index, showStudioActions = false, extraAction 
         <button
           type="button"
           onClick={handlePlay}
-          className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${track.coverGradient} text-white shadow-sm transition hover:scale-105`}
+          className={`relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br ${track.coverGradient} text-white shadow-sm transition hover:scale-105`}
           aria-label={isCurrent && isPlaying ? `Pause ${track.title}` : `Play ${track.title}`}
         >
-          {isCurrent && isPlaying ? (
-            <Pause className="h-4 w-4 fill-current" />
-          ) : (
-            <Play className="h-4 w-4 fill-current ml-0.5" />
+          {track.artworkUrl && (
+            <img
+              src={track.artworkUrl}
+              alt={`${track.title} cover`}
+              className="h-full w-full object-cover"
+            />
           )}
+          <span
+            className={`absolute inset-0 flex items-center justify-center transition ${
+              track.artworkUrl
+                ? isCurrent
+                  ? 'bg-black/45 opacity-100'
+                  : 'bg-black/45 opacity-0 group-hover:opacity-100'
+                : 'opacity-100'
+            }`}
+          >
+            {isCurrent && isPlaying ? (
+              <Pause className="h-4 w-4 fill-current" />
+            ) : (
+              <Play className="h-4 w-4 fill-current ml-0.5" />
+            )}
+          </span>
         </button>
 
         <div className="min-w-0 flex-1">

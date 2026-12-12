@@ -52,6 +52,8 @@ interface TuneWaveContextValue {
 
   // Library & catalog
   tracks: Track[];
+  moodTracks: Track[];
+  getTracksForMood: (moodId: MoodId) => Track[];
   albums: Album[];
   artists: Artist[];
   favouriteIds: string[];
@@ -102,7 +104,7 @@ interface TuneWaveContextValue {
   isMuted: boolean;
   shuffle: boolean;
   repeatMode: RepeatMode;
-  playTrack: (track: Track) => void;
+  playTrack: (track: Track, customQueue?: Track[]) => void;
   togglePlayPause: () => void;
   playNext: () => void;
   playPrevious: () => void;
@@ -242,6 +244,7 @@ export function TuneWaveProvider({ children }: { children: React.ReactNode }) {
           artist: profile.name || 'Local Studio Upload',
           album: 'Uploaded Sessions',
           genre: 'Uploaded',
+          moods: [selectedMood],
           duration: meta.duration,
           bpm: 120,
           musicalKey: 'C',
@@ -266,7 +269,7 @@ export function TuneWaveProvider({ children }: { children: React.ReactNode }) {
       );
       return created;
     },
-    [addNotification, profile.name]
+    [addNotification, profile.name, selectedMood]
   );
 
   const createPlaylist = useCallback(
@@ -411,6 +414,13 @@ export function TuneWaveProvider({ children }: { children: React.ReactNode }) {
     setProfile((prev) => ({ ...prev, ...updates }));
   }, []);
 
+  const getTracksForMood = useCallback(
+    (moodId: MoodId) => tracks.filter((t) => t.moods?.includes(moodId)),
+    [tracks]
+  );
+
+  const moodTracks = useMemo(() => getTracksForMood(selectedMood), [getTracksForMood, selectedMood]);
+
   const value: TuneWaveContextValue = {
     activePage,
     setActivePage,
@@ -427,6 +437,8 @@ export function TuneWaveProvider({ children }: { children: React.ReactNode }) {
     downloadModalTrack,
     setDownloadModalTrack,
     tracks,
+    moodTracks,
+    getTracksForMood,
     albums: SAMPLE_ALBUMS,
     artists: SAMPLE_ARTISTS,
     favouriteIds,

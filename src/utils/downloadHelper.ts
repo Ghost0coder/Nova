@@ -31,7 +31,7 @@ export async function downloadTrackCoverArtwork(track: Track): Promise<boolean> 
 
   const safeBase = slugifyTitle(track.title);
 
-  if (track.artworkUrl) {
+  if (track.artworkUrl && !track.artworkUrl.startsWith('data:image/svg+xml')) {
     const link = document.createElement('a');
     link.href = track.artworkUrl;
     link.download = `${safeBase}-cover.jpg`;

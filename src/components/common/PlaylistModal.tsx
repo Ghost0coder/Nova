@@ -26,7 +26,12 @@ export function PlaylistModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="nova-surface-elevated w-full max-w-md rounded-3xl border border-white/15 p-5 shadow-2xl">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Save to Playlist"
+        className="nova-surface-elevated w-full max-w-md rounded-3xl border border-white/15 p-5 shadow-2xl"
+      >
         <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
           <div className="min-w-0">
             <h3 className="text-base font-bold text-[#CDE8DF]">
@@ -39,6 +44,7 @@ export function PlaylistModal() {
           <button
             type="button"
             onClick={() => setPlaylistPickerTrack(null)}
+            aria-label="Close playlist modal"
             className="rounded-xl p-1.5 text-[#8EB2BE] hover:bg-white/10"
           >
             <X className="h-4 w-4" />

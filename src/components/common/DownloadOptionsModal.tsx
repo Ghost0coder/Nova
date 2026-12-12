@@ -215,6 +215,9 @@ export function DownloadOptionsModal() {
       onClick={() => setDownloadModalTrack(null)}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Download options for ${downloadModalTrack.title}`}
         onClick={(e) => e.stopPropagation()}
         className="nova-surface-elevated w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden rounded-3xl border border-white/15 text-[#CDE8DF] shadow-[0_24px_80px_rgba(0,0,0,0.65)]"
       >

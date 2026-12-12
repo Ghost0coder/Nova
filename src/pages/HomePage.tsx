@@ -19,6 +19,7 @@ import { formatTime } from '../utils/formatTime';
 export function HomePage() {
   const {
     tracks,
+    moodTracks,
     albums,
     playlists,
     favouriteIds,
@@ -32,9 +33,6 @@ export function HomePage() {
     uploadAudioFiles,
   } = useTuneWave();
 
-  const moodTracks = tracks.filter(
-    (t) => t.moods?.includes(selectedMood) || (selectedMood === 'chill' && t.isUploaded)
-  );
   const trendingTracks = tracks.filter((t) => t.trending || t.isUploaded).slice(0, 5);
   const recentTracks = recentlyPlayedIds
     .map((id) => tracks.find((t) => t.id === id))
@@ -262,27 +260,32 @@ export function HomePage() {
 
         {/* Dedicated Mood-Filtered Songs Section */}
         <div
-          className="nova-surface rounded-3xl border p-4 sm:p-5 space-y-3 transition-all duration-300"
+          className="nova-surface rounded-3xl border p-4 sm:p-5 space-y-3.5 transition-all duration-300"
           style={{
             borderColor: 'color-mix(in srgb, var(--nova-accent) 32%, transparent)',
           }}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="h-2.5 w-2.5 rounded-full nova-accent-dot" />
-              <h3 className="text-base font-bold text-[#CDE8DF]">
-                {activeMoodTheme.name} Mix
-              </h3>
-              <span className="rounded-lg bg-black/30 px-2 py-0.5 font-mono text-[11px] nova-accent-text">
-                {moodTracks.length} {moodTracks.length === 1 ? 'track' : 'tracks'}
-              </span>
+            <div className="space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="h-2.5 w-2.5 rounded-full nova-accent-dot" />
+                <h3 className="text-base sm:text-lg font-bold text-[#CDE8DF]">
+                  {activeMoodTheme.name} Mix
+                </h3>
+                <span className="rounded-lg bg-black/30 px-2 py-0.5 font-mono text-[11px] nova-accent-text">
+                  {moodTracks.length} {moodTracks.length === 1 ? 'track' : 'tracks'}
+                </span>
+              </div>
+              <p className="text-xs text-[#8EB2BE] pl-5">
+                Curated {activeMoodTheme.subtitle.toLowerCase()} selections synchronized with your active mood.
+              </p>
             </div>
 
             {moodTracks[0] && (
               <button
                 type="button"
-                onClick={() => playTrack(moodTracks[0])}
-                className="nova-accent-btn inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold"
+                onClick={() => playTrack(moodTracks[0], moodTracks)}
+                className="nova-accent-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
               >
                 <Play className="h-3.5 w-3.5 fill-current" />
                 Play {activeMoodTheme.name}
@@ -292,7 +295,13 @@ export function HomePage() {
 
           <div className="space-y-2">
             {moodTracks.map((track, idx) => (
-              <TrackRow key={`mood-${track.id}`} track={track} index={idx} showStudioActions />
+              <TrackRow
+                key={`mood-${selectedMood}-${track.id}`}
+                track={track}
+                index={idx}
+                queue={moodTracks}
+                showStudioActions
+              />
             ))}
           </div>
         </div>
@@ -344,9 +353,17 @@ export function HomePage() {
                 className="nova-surface nova-interactive-card flex w-full items-center gap-3 rounded-2xl border p-3 text-left"
               >
                 <div
-                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${track.coverGradient} text-white`}
+                  className={`relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br ${track.coverGradient} text-white`}
                 >
-                  <Play className="h-4 w-4 fill-current ml-0.5" />
+                  {track.artworkUrl ? (
+                    <img
+                      src={track.artworkUrl}
+                      alt={track.title}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <Play className="h-4 w-4 fill-current ml-0.5" />
+                  )}
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-[#CDE8DF]">{track.title}</p>

@@ -20,6 +20,7 @@ export function useAudioPlayer({ queue, onTrackPlayed }: UseAudioPlayerOptions) 
 
   const queueRef = useRef(queue);
   queueRef.current = queue;
+  const activeQueueRef = useRef<Track[] | null>(null);
   const repeatRef = useRef(repeatMode);
   repeatRef.current = repeatMode;
   const shuffleRef = useRef(shuffle);
@@ -28,6 +29,11 @@ export function useAudioPlayer({ queue, onTrackPlayed }: UseAudioPlayerOptions) 
   currentTrackRef.current = currentTrack;
   const onTrackPlayedRef = useRef(onTrackPlayed);
   onTrackPlayedRef.current = onTrackPlayed;
+
+  const getActiveQueue = useCallback(() => {
+    const custom = activeQueueRef.current;
+    return custom && custom.length > 0 ? custom : queueRef.current;
+  }, []);
 
   const loadAndPlayTrack = useCallback((track: Track, autoPlay = true) => {
     const audio = audioRef.current;
@@ -62,7 +68,7 @@ export function useAudioPlayer({ queue, onTrackPlayed }: UseAudioPlayerOptions) 
   }, []);
 
   const playNext = useCallback(() => {
-    const list = queueRef.current;
+    const list = getActiveQueue();
     if (list.length === 0) return;
 
     const active = currentTrackRef.current;
@@ -82,7 +88,7 @@ export function useAudioPlayer({ queue, onTrackPlayed }: UseAudioPlayerOptions) 
     } else {
       setIsPlaying(false);
     }
-  }, [loadAndPlayTrack]);
+  }, [getActiveQueue, loadAndPlayTrack]);
 
   const playPrevious = useCallback(() => {
     const audio = audioRef.current;
@@ -92,13 +98,13 @@ export function useAudioPlayer({ queue, onTrackPlayed }: UseAudioPlayerOptions) 
       return;
     }
 
-    const list = queueRef.current;
+    const list = getActiveQueue();
     if (list.length === 0) return;
     const active = currentTrackRef.current;
     const idx = active ? list.findIndex((t) => t.id === active.id) : 0;
     const prevIdx = idx <= 0 ? list.length - 1 : idx - 1;
     loadAndPlayTrack(list[prevIdx], true);
-  }, [loadAndPlayTrack]);
+  }, [getActiveQueue, loadAndPlayTrack]);
 
   // Create persistent Audio element once
   useEffect(() => {
@@ -205,6 +211,14 @@ export function useAudioPlayer({ queue, onTrackPlayed }: UseAudioPlayerOptions) 
     setRepeatMode((prev) => (prev === 'off' ? 'all' : prev === 'all' ? 'one' : 'off'));
   }, []);
 
+  const playTrack = useCallback(
+    (track: Track, customQueue?: Track[]) => {
+      activeQueueRef.current = customQueue && customQueue.length > 0 ? customQueue : null;
+      loadAndPlayTrack(track, true);
+    },
+    [loadAndPlayTrack]
+  );
+
   return {
     currentTrack,
     isPlaying,
@@ -214,7 +228,7 @@ export function useAudioPlayer({ queue, onTrackPlayed }: UseAudioPlayerOptions) 
     isMuted,
     shuffle,
     repeatMode,
-    playTrack: (track: Track) => loadAndPlayTrack(track, true),
+    playTrack,
     selectTrack: (track: Track) => loadAndPlayTrack(track, false),
     togglePlayPause,
     playNext,
