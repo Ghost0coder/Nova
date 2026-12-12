@@ -99,7 +99,6 @@ interface TuneWaveContextValue {
   currentTrack: Track | null;
   activeQueue: Track[];
   isPlaying: boolean;
-  currentTime: number;
   duration: number;
   volume: number;
   isMuted: boolean;
@@ -117,7 +116,13 @@ interface TuneWaveContextValue {
   cycleRepeatMode: () => void;
 }
 
+interface PlaybackTimeContextValue {
+  currentTime: number;
+  duration: number;
+}
+
 const TuneWaveContext = createContext<TuneWaveContextValue | null>(null);
+const PlaybackTimeContext = createContext<PlaybackTimeContextValue>({ currentTime: 0, duration: 0 });
 
 const UPLOAD_GRADIENTS = [
   'from-[#304B63] via-[#5B91A3] to-[#CDE8DF]',
@@ -431,76 +436,147 @@ export function TuneWaveProvider({ children }: { children: React.ReactNode }) {
 
   const moodTracks = useMemo(() => getTracksForMood(selectedMood), [getTracksForMood, selectedMood]);
 
-  const value: TuneWaveContextValue = {
-    activePage,
-    setActivePage,
-    librarySection,
-    setLibrarySection,
-    openLibrarySection,
-    selectedMood,
-    setSelectedMood,
-    activeMoodTheme,
-    searchQuery,
-    setSearchQuery,
-    isFullscreenPlayerOpen,
-    setIsFullscreenPlayerOpen,
-    downloadModalTrack,
-    setDownloadModalTrack,
-    tracks,
-    moodTracks,
-    getTracksForMood,
-    albums: SAMPLE_ALBUMS,
-    artists: SAMPLE_ARTISTS,
-    favouriteIds,
-    recentlyPlayedIds,
-    toggleFavourite,
-    uploadAudioFiles,
-    playlists,
-    createPlaylist,
-    addTrackToPlaylist,
-    removeTrackFromPlaylist,
-    deletePlaylist,
-    playlistPickerTrack,
-    setPlaylistPickerTrack,
-    downloads,
-    startDownload,
-    togglePauseDownload,
-    removeDownload,
-    clearDownloadHistory,
-    notifications,
-    unreadCount,
-    markAllNotificationsRead,
-    addNotification,
-    mixTracks,
-    setMixTracks,
-    sendTrackToMixing,
-    studioSelectedTrackId,
-    setStudioSelectedTrackId,
-    sendTrackToStudio,
-    profile,
-    updateProfile,
-    currentTrack: player.currentTrack,
-    activeQueue: player.activeQueue,
-    isPlaying: player.isPlaying,
-    currentTime: player.currentTime,
-    duration: player.duration,
-    volume: player.volume,
-    isMuted: player.isMuted,
-    shuffle: player.shuffle,
-    repeatMode: player.repeatMode,
-    playTrack: player.playTrack,
-    pausePlayback: player.pausePlayback,
-    togglePlayPause: player.togglePlayPause,
-    playNext: player.playNext,
-    playPrevious: player.playPrevious,
-    seek: player.seek,
-    setVolume: player.setVolume,
-    toggleMute: player.toggleMute,
-    toggleShuffle: player.toggleShuffle,
-    cycleRepeatMode: player.cycleRepeatMode,
-  };
+  const value = useMemo<TuneWaveContextValue>(
+    () => ({
+      activePage,
+      setActivePage,
+      librarySection,
+      setLibrarySection,
+      openLibrarySection,
+      selectedMood,
+      setSelectedMood,
+      activeMoodTheme,
+      searchQuery,
+      setSearchQuery,
+      isFullscreenPlayerOpen,
+      setIsFullscreenPlayerOpen,
+      downloadModalTrack,
+      setDownloadModalTrack,
+      tracks,
+      moodTracks,
+      getTracksForMood,
+      albums: SAMPLE_ALBUMS,
+      artists: SAMPLE_ARTISTS,
+      favouriteIds,
+      recentlyPlayedIds,
+      toggleFavourite,
+      uploadAudioFiles,
+      playlists,
+      createPlaylist,
+      addTrackToPlaylist,
+      removeTrackFromPlaylist,
+      deletePlaylist,
+      playlistPickerTrack,
+      setPlaylistPickerTrack,
+      downloads,
+      startDownload,
+      togglePauseDownload,
+      removeDownload,
+      clearDownloadHistory,
+      notifications,
+      unreadCount,
+      markAllNotificationsRead,
+      addNotification,
+      mixTracks,
+      setMixTracks,
+      sendTrackToMixing,
+      studioSelectedTrackId,
+      setStudioSelectedTrackId,
+      sendTrackToStudio,
+      profile,
+      updateProfile,
+      currentTrack: player.currentTrack,
+      activeQueue: player.activeQueue,
+      isPlaying: player.isPlaying,
+      duration: player.duration,
+      volume: player.volume,
+      isMuted: player.isMuted,
+      shuffle: player.shuffle,
+      repeatMode: player.repeatMode,
+      playTrack: player.playTrack,
+      pausePlayback: player.pausePlayback,
+      togglePlayPause: player.togglePlayPause,
+      playNext: player.playNext,
+      playPrevious: player.playPrevious,
+      seek: player.seek,
+      setVolume: player.setVolume,
+      toggleMute: player.toggleMute,
+      toggleShuffle: player.toggleShuffle,
+      cycleRepeatMode: player.cycleRepeatMode,
+    }),
+    [
+      activePage,
+      librarySection,
+      openLibrarySection,
+      selectedMood,
+      setSelectedMood,
+      activeMoodTheme,
+      searchQuery,
+      isFullscreenPlayerOpen,
+      downloadModalTrack,
+      tracks,
+      moodTracks,
+      getTracksForMood,
+      favouriteIds,
+      recentlyPlayedIds,
+      toggleFavourite,
+      uploadAudioFiles,
+      playlists,
+      createPlaylist,
+      addTrackToPlaylist,
+      removeTrackFromPlaylist,
+      deletePlaylist,
+      playlistPickerTrack,
+      downloads,
+      startDownload,
+      togglePauseDownload,
+      removeDownload,
+      clearDownloadHistory,
+      notifications,
+      unreadCount,
+      markAllNotificationsRead,
+      addNotification,
+      mixTracks,
+      sendTrackToMixing,
+      studioSelectedTrackId,
+      sendTrackToStudio,
+      profile,
+      updateProfile,
+      player.currentTrack,
+      player.activeQueue,
+      player.isPlaying,
+      player.duration,
+      player.volume,
+      player.isMuted,
+      player.shuffle,
+      player.repeatMode,
+      player.playTrack,
+      player.pausePlayback,
+      player.togglePlayPause,
+      player.playNext,
+      player.playPrevious,
+      player.seek,
+      player.setVolume,
+      player.toggleMute,
+      player.toggleShuffle,
+      player.cycleRepeatMode,
+    ]
+  );
 
-  return <TuneWaveContext.Provider value={value}>{children}</TuneWaveContext.Provider>;
+  const timeValue = useMemo<PlaybackTimeContextValue>(
+    () => ({ currentTime: player.currentTime, duration: player.duration }),
+    [player.currentTime, player.duration]
+  );
+
+  return (
+    <TuneWaveContext.Provider value={value}>
+      <PlaybackTimeContext.Provider value={timeValue}>{children}</PlaybackTimeContext.Provider>
+    </TuneWaveContext.Provider>
+  );
+}
+
+export function usePlaybackTime() {
+  return useContext(PlaybackTimeContext);
 }
 
 export function useTuneWave() {

@@ -76,6 +76,7 @@ export function StudioPage() {
   const studioAudioRef = useRef<HTMLAudioElement | null>(null);
   const filterNodeRef = useRef<BiquadFilterNode | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const separationTimerRef = useRef<number | null>(null);
 
   const selectedTrack = useMemo(
     () => tracks.find((t) => t.id === studioSelectedTrackId) ?? tracks[0],
@@ -108,7 +109,15 @@ export function StudioPage() {
 
   useEffect(() => {
     return () => {
-      studioAudioRef.current?.pause();
+      if (separationTimerRef.current !== null) {
+        window.clearInterval(separationTimerRef.current);
+        separationTimerRef.current = null;
+      }
+      if (studioAudioRef.current) {
+        studioAudioRef.current.pause();
+        studioAudioRef.current.removeAttribute('src');
+        studioAudioRef.current.load();
+      }
       if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
         void audioCtxRef.current.close();
       }
@@ -182,14 +191,21 @@ export function StudioPage() {
   };
 
   const runAiSeparation = () => {
+    if (separationTimerRef.current !== null) {
+      window.clearInterval(separationTimerRef.current);
+      separationTimerRef.current = null;
+    }
     setAnalyzing(true);
     setStemsReady(false);
     setAnalysisProgress(8);
 
-    const interval = window.setInterval(() => {
+    separationTimerRef.current = window.setInterval(() => {
       setAnalysisProgress((prev) => {
         if (prev >= 100) {
-          window.clearInterval(interval);
+          if (separationTimerRef.current !== null) {
+            window.clearInterval(separationTimerRef.current);
+            separationTimerRef.current = null;
+          }
           setAnalyzing(false);
           setStemsReady(true);
           addNotification(

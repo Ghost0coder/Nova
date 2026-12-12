@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { memo, useRef } from 'react';
 import { DjDeckState, DjEqState, DjMeterReading } from '../../types/dj';
 import { RotaryKnob } from './RotaryKnob';
 import { StereoVuMeter } from './StereoVuMeter';
@@ -64,9 +64,11 @@ function ChannelFader({ label, value, accentColor, onChange }: ChannelFaderProps
           const onUp = () => {
             window.removeEventListener('pointermove', onMove);
             window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onUp);
           };
           window.addEventListener('pointermove', onMove);
           window.addEventListener('pointerup', onUp);
+          window.addEventListener('pointercancel', onUp);
         }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowUp') {
@@ -103,7 +105,7 @@ function ChannelFader({ label, value, accentColor, onChange }: ChannelFaderProps
  * Center 2-Channel DJ Mixer with Gain/Trim, 3-Band EQ knobs, Bi-polar LPF/HPF Filters,
  * Stereo L/R Peak-Hold VU Meters, Channel Volume Faders, and Horizontal Crossfader.
  */
-export function DjCenterMixer({
+export const DjCenterMixer = memo(function DjCenterMixer({
   deckA,
   deckB,
   crossfader,
@@ -364,4 +366,4 @@ export function DjCenterMixer({
       </div>
     </section>
   );
-}
+});

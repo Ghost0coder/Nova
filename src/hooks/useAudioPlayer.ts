@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RepeatMode, Track } from '../types/music';
 import { getOrCreateTrackAudioUrl } from '../utils/synthAudio';
 
@@ -350,26 +350,54 @@ export function useAudioPlayer({
     [loadAndPlayTrack]
   );
 
-  return {
-    currentTrack,
-    activeQueue,
-    isPlaying,
-    currentTime,
-    duration,
-    volume,
-    isMuted,
-    shuffle,
-    repeatMode,
-    playTrack,
-    selectTrack: (track: Track) => loadAndPlayTrack(track, false),
-    pausePlayback,
-    togglePlayPause,
-    playNext,
-    playPrevious,
-    seek,
-    setVolume,
-    toggleMute,
-    toggleShuffle,
-    cycleRepeatMode,
-  };
+  const selectTrack = useCallback((track: Track) => {
+    loadAndPlayTrack(track, false);
+  }, [loadAndPlayTrack]);
+
+  return useMemo(
+    () => ({
+      currentTrack,
+      activeQueue,
+      isPlaying,
+      currentTime,
+      duration,
+      volume,
+      isMuted,
+      shuffle,
+      repeatMode,
+      playTrack,
+      selectTrack,
+      pausePlayback,
+      togglePlayPause,
+      playNext,
+      playPrevious,
+      seek,
+      setVolume,
+      toggleMute,
+      toggleShuffle,
+      cycleRepeatMode,
+    }),
+    [
+      currentTrack,
+      activeQueue,
+      isPlaying,
+      currentTime,
+      duration,
+      volume,
+      isMuted,
+      shuffle,
+      repeatMode,
+      playTrack,
+      selectTrack,
+      pausePlayback,
+      togglePlayPause,
+      playNext,
+      playPrevious,
+      seek,
+      setVolume,
+      toggleMute,
+      toggleShuffle,
+      cycleRepeatMode,
+    ]
+  );
 }

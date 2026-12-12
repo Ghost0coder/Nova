@@ -145,49 +145,49 @@ export function HomePage() {
           </div>
 
           {/* Right: Three Vertical Glassmorphic Statistic Cards */}
-          <div className="grid grid-cols-3 gap-3 lg:w-[340px] shrink-0">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:w-[340px] shrink-0">
             <button
               type="button"
               onClick={() => openLibrarySection('all')}
-              className="nova-surface nova-interactive-card flex flex-col items-start justify-between rounded-2xl border p-3.5 text-left min-h-[112px]"
+              className="nova-surface nova-interactive-card flex flex-col items-start justify-between rounded-2xl border p-2.5 sm:p-3.5 text-left min-h-[100px] sm:min-h-[112px] min-w-0"
             >
-              <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#9BB2C4]">
-                <Music className="h-3.5 w-3.5 nova-accent-icon" />
-                <span>Library</span>
+              <div className="flex items-center gap-1 sm:gap-1.5 text-[10px] sm:text-[11px] font-medium text-[#9BB2C4] truncate max-w-full">
+                <Music className="h-3.5 w-3.5 shrink-0 nova-accent-icon" />
+                <span className="truncate">Library</span>
               </div>
               <div className="mt-2">
-                <p className="text-xl font-extrabold text-white">{tracks.length}</p>
-                <p className="text-[11px] text-[#8EB2BE]">Tracks ready</p>
+                <p className="text-lg sm:text-xl font-extrabold text-white">{tracks.length}</p>
+                <p className="text-[10px] sm:text-[11px] text-[#8EB2BE]">Tracks ready</p>
               </div>
             </button>
 
             <button
               type="button"
               onClick={() => openLibrarySection('liked')}
-              className="nova-surface nova-interactive-card flex flex-col items-start justify-between rounded-2xl border p-3.5 text-left min-h-[112px]"
+              className="nova-surface nova-interactive-card flex flex-col items-start justify-between rounded-2xl border p-2.5 sm:p-3.5 text-left min-h-[100px] sm:min-h-[112px] min-w-0"
             >
-              <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#9BB2C4]">
-                <Heart className="h-3.5 w-3.5 nova-accent-icon" />
-                <span>Liked Songs</span>
+              <div className="flex items-center gap-1 sm:gap-1.5 text-[10px] sm:text-[11px] font-medium text-[#9BB2C4] truncate max-w-full">
+                <Heart className="h-3.5 w-3.5 shrink-0 nova-accent-icon" />
+                <span className="truncate">Liked Songs</span>
               </div>
               <div className="mt-2">
-                <p className="text-xl font-extrabold text-white">{favouriteIds.length}</p>
-                <p className="text-[11px] text-[#8EB2BE]">Your favourites</p>
+                <p className="text-lg sm:text-xl font-extrabold text-white">{favouriteIds.length}</p>
+                <p className="text-[10px] sm:text-[11px] text-[#8EB2BE]">Your favourites</p>
               </div>
             </button>
 
             <button
               type="button"
               onClick={() => openLibrarySection('downloads')}
-              className="nova-surface nova-interactive-card flex flex-col items-start justify-between rounded-2xl border p-3.5 text-left min-h-[112px]"
+              className="nova-surface nova-interactive-card flex flex-col items-start justify-between rounded-2xl border p-2.5 sm:p-3.5 text-left min-h-[100px] sm:min-h-[112px] min-w-0"
             >
-              <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#9BB2C4]">
-                <Download className="h-3.5 w-3.5 nova-accent-icon" />
-                <span>Downloads</span>
+              <div className="flex items-center gap-1 sm:gap-1.5 text-[10px] sm:text-[11px] font-medium text-[#9BB2C4] truncate max-w-full">
+                <Download className="h-3.5 w-3.5 shrink-0 nova-accent-icon" />
+                <span className="truncate">Downloads</span>
               </div>
               <div className="mt-2">
-                <p className="text-xl font-extrabold text-white">24-bit</p>
-                <p className="text-[11px] text-[#8EB2BE]">WAV / FLAC</p>
+                <p className="text-lg sm:text-xl font-extrabold text-white">24-bit</p>
+                <p className="text-[10px] sm:text-[11px] text-[#8EB2BE]">WAV / FLAC</p>
               </div>
             </button>
           </div>

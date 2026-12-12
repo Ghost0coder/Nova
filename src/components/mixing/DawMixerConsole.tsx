@@ -60,9 +60,11 @@ function VerticalFader({
           const onUp = () => {
             window.removeEventListener('pointermove', onMove);
             window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onUp);
           };
           window.addEventListener('pointermove', onMove);
           window.addEventListener('pointerup', onUp);
+          window.addEventListener('pointercancel', onUp);
         }}
         title="Drag vertically · Double-click to reset to 100%"
         className="relative flex h-full w-5 cursor-ns-resize items-center justify-center"

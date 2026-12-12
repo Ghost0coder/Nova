@@ -16,16 +16,15 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { useTuneWave } from '../../context/TuneWaveContext';
+import { usePlaybackTime, useTuneWave } from '../../context/TuneWaveContext';
 import { formatTime, generatePeaks } from '../../utils/formatTime';
 
 export function FullScreenPlayer() {
+  const { currentTime, duration } = usePlaybackTime();
   const {
     activeQueue,
     currentTrack,
     isPlaying,
-    currentTime,
-    duration,
     volume,
     isMuted,
     shuffle,

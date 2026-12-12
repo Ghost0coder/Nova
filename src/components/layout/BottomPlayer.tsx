@@ -12,15 +12,14 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { useTuneWave } from '../../context/TuneWaveContext';
+import { usePlaybackTime, useTuneWave } from '../../context/TuneWaveContext';
 import { formatTime } from '../../utils/formatTime';
 
 export function BottomPlayer() {
+  const { currentTime, duration } = usePlaybackTime();
   const {
     currentTrack,
     isPlaying,
-    currentTime,
-    duration,
     volume,
     isMuted,
     shuffle,

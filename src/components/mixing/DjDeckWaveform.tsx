@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { ZoomIn, ZoomOut } from 'lucide-react';
 import { DeckId, DjHotCue } from '../../types/dj';
 
@@ -23,8 +23,7 @@ const DECK_WAVE_PALETTES: Record<
   {
     accent: string;
     secondary: string;
-    played: string;
-    core: string;
+    playedTint: string;
     loopFill: string;
     loopBorder: string;
     glow: string;
@@ -33,8 +32,7 @@ const DECK_WAVE_PALETTES: Record<
   A: {
     accent: '#22D3EE',
     secondary: '#3B82F6',
-    played: '#67E8F9',
-    core: '#E0F2FE',
+    playedTint: 'rgba(103, 232, 249, 0.22)',
     loopFill: 'rgba(34, 211, 238, 0.14)',
     loopBorder: 'rgba(34, 211, 238, 0.7)',
     glow: 'rgba(34, 211, 238, 0.45)',
@@ -42,8 +40,7 @@ const DECK_WAVE_PALETTES: Record<
   B: {
     accent: '#C084FC',
     secondary: '#EC4899',
-    played: '#F472B6',
-    core: '#FCE7F3',
+    playedTint: 'rgba(244, 114, 182, 0.22)',
     loopFill: 'rgba(236, 72, 153, 0.14)',
     loopBorder: 'rgba(236, 72, 153, 0.7)',
     glow: 'rgba(236, 72, 153, 0.45)',
@@ -51,10 +48,11 @@ const DECK_WAVE_PALETTES: Record<
 };
 
 /**
- * Zoomable, horizontally scrollable HiDPI DJ deck waveform with beat grid,
- * hot-cue markers, active loop region, overview scrub strip, and click-to-seek.
+ * Zoomable, horizontally scrollable HiDPI DJ deck waveform using an offscreen
+ * cached bitmap for the PCM wave & beat grid so playback ticks draw only the playhead
+ * and overlays in < 0.2ms without re-scanning AudioBuffer samples.
  */
-export function DjDeckWaveform({
+export const DjDeckWaveform = memo(function DjDeckWaveform({
   deckId,
   audioBuffer,
   fallbackPeaks,
@@ -72,14 +70,35 @@ export function DjDeckWaveform({
   const [zoom, setZoom] = useState(1);
   const [scrollStartSec, setScrollStartSec] = useState(0);
   const [autoFollow, setAutoFollow] = useState(true);
+  const [containerWidth, setContainerWidth] = useState(320);
+
   const mainCanvasRef = useRef<HTMLCanvasElement>(null);
   const overviewCanvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const staticWaveCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const staticOverviewCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const lastMainSizeRef = useRef({ w: 0, h: 0, dpr: 0 });
+  const lastOverviewSizeRef = useRef({ w: 0, h: 0, dpr: 0 });
 
   const safeDur = Math.max(1, durationSec || 24);
   const visibleWindowSec = Math.max(2, safeDur / zoom);
   const maxScrollSec = Math.max(0, safeDur - visibleWindowSec);
   const palette = DECK_WAVE_PALETTES[deckId];
+
+  // Track container width via ResizeObserver cleanly
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const updateWidth = () => {
+      const nextW = Math.max(180, Math.floor(el.clientWidth));
+      setContainerWidth((prev) => (Math.abs(prev - nextW) > 1 ? nextW : prev));
+    };
+    updateWidth();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(updateWidth);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Auto-follow playhead smoothly when zoomed in
   useEffect(() => {
@@ -91,43 +110,37 @@ export function DjDeckWaveform({
     setScrollStartSec(Math.max(0, Math.min(maxScrollSec, targetStart)));
   }, [currentTimeSec, visibleWindowSec, maxScrollSec, autoFollow, zoom, scrollStartSec]);
 
-  // Clamp manual scroll if zoom shrinks
   useEffect(() => {
     setScrollStartSec((s) => Math.max(0, Math.min(maxScrollSec, s)));
   }, [maxScrollSec]);
 
-  // Draw zoomed main waveform + beat grid + markers
+  // Build static cached waveform + beat-grid bitmap ONLY when audio / view / size changes
   useEffect(() => {
-    const canvas = mainCanvasRef.current;
-    const container = containerRef.current;
-    if (!canvas || !container) return;
-
-    const width = Math.max(180, Math.floor(container.clientWidth));
+    const width = containerWidth;
     const height = 74;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    canvas.width = Math.floor(width * dpr);
-    canvas.height = Math.floor(height * dpr);
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
+    if (!staticWaveCanvasRef.current) {
+      staticWaveCanvasRef.current = document.createElement('canvas');
+    }
+    const offscreen = staticWaveCanvasRef.current;
+    offscreen.width = Math.floor(width * dpr);
+    offscreen.height = Math.floor(height * dpr);
 
-    const ctx = canvas.getContext('2d');
+    const ctx = offscreen.getContext('2d');
     if (!ctx) return;
 
-    ctx.save();
-    ctx.scale(dpr, dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
     const viewStart = scrollStartSec;
     const viewEnd = Math.min(safeDur, viewStart + visibleWindowSec);
     const midY = height / 2;
 
-    // 1. Beat grid lines + bar markers from BPM
+    // 1. Beat grid lines + bar numbers
     const beatSec = 60 / Math.max(40, baseBpm);
     const firstBeatIdx = Math.max(0, Math.floor(viewStart / beatSec));
-    const maxBeatsToDraw = 160;
-    let drawn = 0;
-    for (let b = firstBeatIdx; b * beatSec <= viewEnd && drawn < maxBeatsToDraw; b += 1, drawn += 1) {
+    for (let b = firstBeatIdx, drawn = 0; b * beatSec <= viewEnd && drawn < 160; b += 1, drawn += 1) {
       const t = b * beatSec;
       const x = ((t - viewStart) / visibleWindowSec) * width;
       const isDownbeat = b % 4 === 0;
@@ -145,24 +158,6 @@ export function DjDeckWaveform({
       }
     }
 
-    // 2. Active Loop Shading
-    if (loopActive && loopEndSec > loopStartSec) {
-      const lx1 = Math.max(0, ((loopStartSec - viewStart) / visibleWindowSec) * width);
-      const lx2 = Math.min(width, ((loopEndSec - viewStart) / visibleWindowSec) * width);
-      if (lx2 > lx1) {
-        ctx.fillStyle = palette.loopFill;
-        ctx.fillRect(lx1, 0, lx2 - lx1, height);
-        ctx.strokeStyle = palette.loopBorder;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(lx1, 0);
-        ctx.lineTo(lx1, height);
-        ctx.moveTo(lx2, 0);
-        ctx.lineTo(lx2, height);
-        ctx.stroke();
-      }
-    }
-
     // Center 0 dB hairline
     ctx.strokeStyle = 'rgba(255,255,255,0.09)';
     ctx.lineWidth = 1;
@@ -171,14 +166,26 @@ export function DjDeckWaveform({
     ctx.lineTo(width, midY);
     ctx.stroke();
 
-    // 3. Real PCM Waveform Bars
+    // 2. Real PCM Waveform Bars (cached until zoom/scroll/track changes)
     const barStride = 2.4;
     const barW = 1.6;
     const barCount = Math.max(36, Math.floor(width / barStride));
     const maxHalfH = height * 0.44;
+    const hasWaveData =
+      (audioBuffer && audioBuffer.numberOfChannels > 0) ||
+      Boolean(fallbackPeaks && fallbackPeaks.length > 0);
 
-    const peaks: number[] = new Array(barCount);
-    const rmsVals: number[] = new Array(barCount);
+    if (!hasWaveData) {
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
+      ctx.font = '600 10px ui-monospace, SFMono-Regular, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('Decoding real audio waveform...', width / 2, midY - 6);
+      ctx.textAlign = 'left';
+      return;
+    }
+
+    const peaks = new Float32Array(barCount);
+    const rmsVals = new Float32Array(barCount);
 
     if (audioBuffer && audioBuffer.numberOfChannels > 0) {
       const ch0 = audioBuffer.getChannelData(0);
@@ -213,7 +220,7 @@ export function DjDeckWaveform({
         peaks[i] = Math.min(1, peaks[i] * normScale);
         rmsVals[i] = Math.min(peaks[i], rmsVals[i] * normScale * 1.2);
       }
-    } else if (fallbackPeaks && fallbackPeaks.length > 0) {
+    } else if (fallbackPeaks) {
       for (let i = 0; i < barCount; i += 1) {
         const t = viewStart + (i / barCount) * visibleWindowSec;
         const ratio = Math.max(0, Math.min(0.999, t / safeDur));
@@ -221,44 +228,91 @@ export function DjDeckWaveform({
         peaks[i] = val;
         rmsVals[i] = val * 0.65;
       }
-    } else {
-      for (let i = 0; i < barCount; i += 1) {
-        peaks[i] = 0;
-        rmsVals[i] = 0;
+    }
+
+    ctx.fillStyle = palette.accent;
+    ctx.globalAlpha = 0.8;
+    for (let i = 0; i < barCount; i += 1) {
+      const peakH = Math.max(2, peaks[i] * maxHalfH);
+      ctx.fillRect(i * barStride, midY - peakH, barW, peakH * 2);
+    }
+
+    ctx.fillStyle = palette.secondary;
+    ctx.globalAlpha = 0.64;
+    for (let i = 0; i < barCount; i += 1) {
+      const rmsH = Math.max(1.2, rmsVals[i] * maxHalfH);
+      ctx.fillRect(i * barStride, midY - rmsH, barW, rmsH * 2);
+    }
+    ctx.globalAlpha = 1;
+  }, [
+    audioBuffer,
+    fallbackPeaks,
+    safeDur,
+    visibleWindowSec,
+    scrollStartSec,
+    baseBpm,
+    containerWidth,
+    palette,
+  ]);
+
+  // Fast composite pass on playback / cue / loop changes (NO AudioBuffer loops, NO canvas resize)
+  useEffect(() => {
+    const canvas = mainCanvasRef.current;
+    const offscreen = staticWaveCanvasRef.current;
+    if (!canvas || !offscreen) return;
+
+    const width = containerWidth;
+    const height = 74;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    if (
+      lastMainSizeRef.current.w !== width ||
+      lastMainSizeRef.current.h !== height ||
+      lastMainSizeRef.current.dpr !== dpr
+    ) {
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      lastMainSizeRef.current = { w: width, h: height, dpr };
+    }
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(offscreen, 0, 0, width, height);
+
+    const viewStart = scrollStartSec;
+    const viewEnd = Math.min(safeDur, viewStart + visibleWindowSec);
+
+    // Subtle played wash up to playhead
+    if (currentTimeSec > viewStart) {
+      const playedX = Math.min(width, ((currentTimeSec - viewStart) / visibleWindowSec) * width);
+      ctx.fillStyle = palette.playedTint;
+      ctx.fillRect(0, 0, playedX, height);
+    }
+
+    // Active loop region
+    if (loopActive && loopEndSec > loopStartSec) {
+      const lx1 = Math.max(0, ((loopStartSec - viewStart) / visibleWindowSec) * width);
+      const lx2 = Math.min(width, ((loopEndSec - viewStart) / visibleWindowSec) * width);
+      if (lx2 > lx1) {
+        ctx.fillStyle = palette.loopFill;
+        ctx.fillRect(lx1, 0, lx2 - lx1, height);
+        ctx.strokeStyle = palette.loopBorder;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(lx1, 0);
+        ctx.lineTo(lx1, height);
+        ctx.moveTo(lx2, 0);
+        ctx.lineTo(lx2, height);
+        ctx.stroke();
       }
     }
 
-    const hasWaveData =
-      (audioBuffer && audioBuffer.numberOfChannels > 0) ||
-      Boolean(fallbackPeaks && fallbackPeaks.length > 0);
-
-    if (hasWaveData) {
-      for (let i = 0; i < barCount; i += 1) {
-        const x = i * barStride;
-        const barTime = viewStart + (i / barCount) * visibleWindowSec;
-        const isPlayed = barTime <= currentTimeSec;
-        const peakH = Math.max(2, peaks[i] * maxHalfH);
-        const rmsH = Math.max(1.2, rmsVals[i] * maxHalfH);
-
-        ctx.fillStyle = isPlayed ? palette.played : palette.accent;
-        ctx.globalAlpha = isPlayed ? 0.92 : 0.76;
-        ctx.fillRect(x, midY - peakH, barW, peakH * 2);
-
-        // Dual-tone inner core
-        ctx.fillStyle = isPlayed ? palette.core : palette.secondary;
-        ctx.globalAlpha = isPlayed ? 0.75 : 0.6;
-        ctx.fillRect(x, midY - rmsH, barW, rmsH * 2);
-      }
-      ctx.globalAlpha = 1;
-    } else {
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
-      ctx.font = '600 10px ui-monospace, SFMono-Regular, monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('Decoding real audio waveform...', width / 2, midY - 6);
-      ctx.textAlign = 'left';
-    }
-
-    // 4. Cue & Hot Cue Triangles
+    // Cue & Hot Cue markers
     const drawCueFlag = (sec: number, color: string, label: string) => {
       if (sec < viewStart || sec > viewEnd) return;
       const x = ((sec - viewStart) / visibleWindowSec) * width;
@@ -279,7 +333,7 @@ export function DjDeckWaveform({
     drawCueFlag(cuePointSec, '#F59E0B', 'C');
     hotCues.forEach((hc) => drawCueFlag(hc.timeSec, hc.color, String(hc.slot)));
 
-    // 5. Moving Playhead
+    // Moving Playhead
     if (currentTimeSec >= viewStart && currentTimeSec <= viewEnd) {
       const px = ((currentTimeSec - viewStart) / visibleWindowSec) * width;
       ctx.shadowColor = palette.glow;
@@ -300,16 +354,14 @@ export function DjDeckWaveform({
       ctx.closePath();
       ctx.fill();
     }
-
-    ctx.restore();
   }, [
+    containerWidth,
     audioBuffer,
     fallbackPeaks,
     safeDur,
     visibleWindowSec,
     scrollStartSec,
     currentTimeSec,
-    baseBpm,
     cuePointSec,
     hotCues,
     loopActive,
@@ -319,38 +371,66 @@ export function DjDeckWaveform({
     palette,
   ]);
 
-  // Draw full-track overview mini-stripe underneath
+  // Cache static overview stripe bars
   useEffect(() => {
-    const canvas = overviewCanvasRef.current;
-    const container = containerRef.current;
-    if (!canvas || !container) return;
-
-    const width = Math.max(180, Math.floor(container.clientWidth));
+    const width = containerWidth;
     const height = 16;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.floor(width * dpr);
-    canvas.height = Math.floor(height * dpr);
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
+    if (!staticOverviewCanvasRef.current) {
+      staticOverviewCanvasRef.current = document.createElement('canvas');
+    }
+    const offscreen = staticOverviewCanvasRef.current;
+    offscreen.width = Math.floor(width * dpr);
+    offscreen.height = Math.floor(height * dpr);
 
-    const ctx = canvas.getContext('2d');
+    const ctx = offscreen.getContext('2d');
     if (!ctx) return;
-    ctx.save();
-    ctx.scale(dpr, dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
     const bars = Math.max(40, Math.floor(width / 2.5));
     const src = fallbackPeaks && fallbackPeaks.length > 0 ? fallbackPeaks : [];
+    ctx.fillStyle = 'rgba(148,163,184,0.45)';
     for (let i = 0; i < bars; i += 1) {
       const ratio = i / bars;
       const val = src.length > 0 ? (src[Math.floor(ratio * src.length)] ?? 0) : 0.08;
       const h = Math.max(src.length > 0 ? 2 : 1, val * (height - 4));
-      const barTime = ratio * safeDur;
-      ctx.fillStyle = barTime <= currentTimeSec ? palette.accent : 'rgba(148,163,184,0.35)';
       ctx.fillRect(i * 2.5, (height - h) / 2, 1.5, h);
     }
+  }, [fallbackPeaks, containerWidth]);
 
-    // Viewport window highlight when zoomed
+  // Draw lightweight overview cursor overlay
+  useEffect(() => {
+    const canvas = overviewCanvasRef.current;
+    const offscreen = staticOverviewCanvasRef.current;
+    if (!canvas || !offscreen) return;
+
+    const width = containerWidth;
+    const height = 16;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    if (
+      lastOverviewSizeRef.current.w !== width ||
+      lastOverviewSizeRef.current.h !== height ||
+      lastOverviewSizeRef.current.dpr !== dpr
+    ) {
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      lastOverviewSizeRef.current = { w: width, h: height, dpr };
+    }
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(offscreen, 0, 0, width, height);
+
+    const px = Math.max(0, Math.min(width - 1, (currentTimeSec / safeDur) * width));
+    ctx.fillStyle = palette.playedTint;
+    ctx.fillRect(0, 0, px, height);
+
     if (zoom > 1.05) {
       const vx = (scrollStartSec / safeDur) * width;
       const vw = Math.max(10, (visibleWindowSec / safeDur) * width);
@@ -359,13 +439,18 @@ export function DjDeckWaveform({
       ctx.strokeRect(vx, 0.5, vw, height - 1);
     }
 
-    // Playhead tick
-    const px = Math.max(0, Math.min(width - 1, (currentTimeSec / safeDur) * width));
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(px - 0.75, 0, 1.5, height);
-
-    ctx.restore();
-  }, [fallbackPeaks, safeDur, currentTimeSec, zoom, scrollStartSec, visibleWindowSec, palette]);
+  }, [
+    containerWidth,
+    fallbackPeaks,
+    safeDur,
+    currentTimeSec,
+    zoom,
+    scrollStartSec,
+    visibleWindowSec,
+    palette,
+  ]);
 
   const handleMainClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -386,7 +471,6 @@ export function DjDeckWaveform({
 
   return (
     <div className="rounded-lg border border-white/10 bg-[#080B12] p-1.5" ref={containerRef}>
-      {/* Top micro toolbar: Zoom + Horizontal Scroll + Follow */}
       <div className="mb-1 flex items-center justify-between gap-2 text-[9px]">
         <div className="flex items-center gap-1">
           <button
@@ -422,7 +506,6 @@ export function DjDeckWaveform({
           </button>
         </div>
 
-        {/* Horizontal scroll bar when zoomed */}
         {zoom > 1.05 ? (
           <input
             type="range"
@@ -442,7 +525,6 @@ export function DjDeckWaveform({
         )}
       </div>
 
-      {/* Main zoomed beat-grid + waveform canvas */}
       <canvas
         ref={mainCanvasRef}
         data-deck-waveform={deckId}
@@ -464,7 +546,6 @@ export function DjDeckWaveform({
         style={{ height: '74px' }}
       />
 
-      {/* Full-track overview bar underneath */}
       <canvas
         ref={overviewCanvasRef}
         onClick={handleOverviewClick}
@@ -474,4 +555,4 @@ export function DjDeckWaveform({
       />
     </div>
   );
-}
+});

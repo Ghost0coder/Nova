@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DawMediaItem } from '../types/daw';
 import {
   DeckId,
@@ -8,6 +8,7 @@ import {
   DjMeterReading,
 } from '../types/dj';
 import { Track } from '../types/music';
+import { decodedAudioBufferCache, getSharedAudioContext } from '../utils/audioContext';
 import { getOrCreateTrackAudioUrl } from '../utils/synthAudio';
 
 interface DeckAudioGraph {
@@ -23,6 +24,9 @@ interface DeckAudioGraph {
   splitter: ChannelSplitterNode;
   analyserL: AnalyserNode;
   analyserR: AnalyserNode;
+  onEnded: () => void;
+  onError: () => void;
+  onLoadedMetadata: () => void;
 }
 
 const EMPTY_METER: DjMeterReading = {
@@ -90,33 +94,36 @@ function createInitialDeck(id: DeckId): DjDeckState {
   };
 }
 
-function measureAnalyserSignal(analyser: AnalyserNode): { rms: number; truePeak: number } {
-  const data = new Uint8Array(analyser.fftSize);
-  analyser.getByteTimeDomainData(data);
+function measureAnalyserSignal(
+  analyser: AnalyserNode,
+  scratch: Uint8Array<ArrayBuffer>
+): { rms: number; truePeak: number } {
+  analyser.getByteTimeDomainData(scratch);
   let sumSq = 0;
   let maxPeak = 0;
-  for (let i = 0; i < data.length; i += 1) {
-    const norm = (data[i] - 128) / 128;
+  for (let i = 0; i < scratch.length; i += 1) {
+    const norm = (scratch[i] - 128) / 128;
     const abs = Math.abs(norm);
     if (abs > maxPeak) maxPeak = abs;
     sumSq += norm * norm;
   }
   return {
-    rms: Math.min(1, Math.sqrt(sumSq / data.length) * 3.1),
+    rms: Math.min(1, Math.sqrt(sumSq / scratch.length) * 3.1),
     truePeak: Math.min(1, maxPeak),
   };
 }
 
 function measureFrequencyBands(
   analyser: AnalyserNode,
-  sampleRate: number
+  sampleRate: number,
+  timeScratch: Uint8Array<ArrayBuffer>,
+  freqScratch: Uint8Array<ArrayBuffer>
 ): DjAudioBandSnapshot {
-  const sig = measureAnalyserSignal(analyser);
-  const freqBins = new Uint8Array(analyser.frequencyBinCount);
-  analyser.getByteFrequencyData(freqBins);
+  const sig = measureAnalyserSignal(analyser, timeScratch);
+  analyser.getByteFrequencyData(freqScratch);
 
   const nyquist = sampleRate / 2;
-  const hzPerBin = nyquist / Math.max(1, freqBins.length);
+  const hzPerBin = nyquist / Math.max(1, freqScratch.length);
 
   let lowSum = 0;
   let lowCount = 0;
@@ -125,9 +132,9 @@ function measureFrequencyBands(
   let highSum = 0;
   let highCount = 0;
 
-  for (let i = 0; i < freqBins.length; i += 1) {
+  for (let i = 0; i < freqScratch.length; i += 1) {
     const hz = i * hzPerBin;
-    const val = freqBins[i] / 255;
+    const val = freqScratch[i] / 255;
     if (hz >= 20 && hz < 260) {
       lowSum += val;
       lowCount += 1;
@@ -151,7 +158,6 @@ function measureFrequencyBands(
 
 interface UseDjConsoleEngineArgs {
   catalogTracks: Track[];
-  audioBuffers: Record<string, AudioBuffer>;
   masterVolume: number;
   masterMuted: boolean;
   onBeforeDjPlay: () => void;
@@ -161,7 +167,6 @@ interface UseDjConsoleEngineArgs {
 
 export function useDjConsoleEngine({
   catalogTracks,
-  audioBuffers,
   masterVolume,
   masterMuted,
   onBeforeDjPlay,
@@ -177,6 +182,7 @@ export function useDjConsoleEngine({
   const [meterB, setMeterB] = useState<DjMeterReading>(EMPTY_METER);
   const [masterMeter, setMasterMeter] = useState<DjMeterReading>(EMPTY_METER);
   const [pitchBend, setPitchBend] = useState<Record<DeckId, number>>({ A: 0, B: 0 });
+  const [scratchBurstToken, setScratchBurstToken] = useState(0);
   const [keyLockSupported] = useState(() =>
     typeof HTMLAudioElement !== 'undefined' && 'preservesPitch' in HTMLAudioElement.prototype
   );
@@ -187,17 +193,26 @@ export function useDjConsoleEngine({
   crossfaderRef.current = crossfader;
   const pitchBendRef = useRef(pitchBend);
   pitchBendRef.current = pitchBend;
-  const audioBuffersRef = useRef(audioBuffers);
-  audioBuffersRef.current = audioBuffers;
   const masterVolRef = useRef(masterVolume);
   masterVolRef.current = masterVolume;
   const masterMutedRef = useRef(masterMuted);
   masterMutedRef.current = masterMuted;
+  const onBeforeDjPlayRef = useRef(onBeforeDjPlay);
+  onBeforeDjPlayRef.current = onBeforeDjPlay;
+  const onAudioErrorRef = useRef(onAudioError);
+  onAudioErrorRef.current = onAudioError;
+  const catalogTracksRef = useRef(catalogTracks);
+  catalogTracksRef.current = catalogTracks;
 
-  // Web Audio graph refs
+  // Reusable zero-GC typed array buffers
+  const timeScratchRef = useRef<Uint8Array<ArrayBuffer>>(new Uint8Array(256));
+  const freqScratchRef = useRef<Uint8Array<ArrayBuffer>>(new Uint8Array(128));
+
+  // Web Audio graph refs (connected to single shared AudioContext)
   const ctxRef = useRef<AudioContext | null>(null);
   const masterBusGainRef = useRef<GainNode | null>(null);
   const masterLimiterRef = useRef<DynamicsCompressorNode | null>(null);
+  const masterSplitterRef = useRef<ChannelSplitterNode | null>(null);
   const masterAnalyserLRef = useRef<AnalyserNode | null>(null);
   const masterAnalyserRRef = useRef<AnalyserNode | null>(null);
   const deckGraphRef = useRef<Partial<Record<DeckId, DeckAudioGraph>>>({});
@@ -231,17 +246,13 @@ export function useDjConsoleEngine({
   };
 
   const ensureAudioGraph = useCallback((): AudioContext => {
-    let ctx = ctxRef.current;
-    if (!ctx) {
-      ctx = new AudioContext();
-      ctxRef.current = ctx;
-    }
+    const ctx = getSharedAudioContext();
+    ctxRef.current = ctx;
 
     if (!masterBusGainRef.current) {
       const masterGain = ctx.createGain();
       masterGain.gain.value = masterMutedRef.current ? 0 : masterVolRef.current;
 
-      // Master bus safety limiter prevents digital clipping above -1 dBFS
       const limiter = ctx.createDynamicsCompressor();
       limiter.threshold.value = -1.2;
       limiter.knee.value = 5;
@@ -263,6 +274,7 @@ export function useDjConsoleEngine({
 
       masterBusGainRef.current = masterGain;
       masterLimiterRef.current = limiter;
+      masterSplitterRef.current = splitter;
       masterAnalyserLRef.current = analyserL;
       masterAnalyserRRef.current = analyserR;
     }
@@ -276,31 +288,31 @@ export function useDjConsoleEngine({
       audioEl.volume = 1;
       audioEl.preservesPitch = decksRef.current[id].keyLock;
 
-      const sourceNode = ctx!.createMediaElementSource(audioEl);
-      const trimGain = ctx!.createGain();
-      const eqLow = ctx!.createBiquadFilter();
+      const sourceNode = ctx.createMediaElementSource(audioEl);
+      const trimGain = ctx.createGain();
+      const eqLow = ctx.createBiquadFilter();
       eqLow.type = 'lowshelf';
       eqLow.frequency.value = 240;
 
-      const eqMid = ctx!.createBiquadFilter();
+      const eqMid = ctx.createBiquadFilter();
       eqMid.type = 'peaking';
       eqMid.frequency.value = 1100;
       eqMid.Q.value = 0.85;
 
-      const eqHigh = ctx!.createBiquadFilter();
+      const eqHigh = ctx.createBiquadFilter();
       eqHigh.type = 'highshelf';
       eqHigh.frequency.value = 3800;
 
-      const sweepFilter = ctx!.createBiquadFilter();
+      const sweepFilter = ctx.createBiquadFilter();
       sweepFilter.type = 'lowpass';
       sweepFilter.frequency.value = 20000;
 
-      const channelGain = ctx!.createGain();
-      const crossfadeGain = ctx!.createGain();
+      const channelGain = ctx.createGain();
+      const crossfadeGain = ctx.createGain();
 
-      const splitter = ctx!.createChannelSplitter(2);
-      const analyserL = ctx!.createAnalyser();
-      const analyserR = ctx!.createAnalyser();
+      const splitter = ctx.createChannelSplitter(2);
+      const analyserL = ctx.createAnalyser();
+      const analyserR = ctx.createAnalyser();
       analyserL.fftSize = 256;
       analyserR.fftSize = 256;
 
@@ -312,14 +324,13 @@ export function useDjConsoleEngine({
       sweepFilter.connect(channelGain);
       channelGain.connect(crossfadeGain);
 
-      // Post-EQ / Post-Filter / Post-Fader deck metering
       channelGain.connect(splitter);
       splitter.connect(analyserL, 0);
       splitter.connect(analyserR, 1);
 
       crossfadeGain.connect(masterBusGainRef.current);
 
-      audioEl.addEventListener('ended', () => {
+      const onEnded = () => {
         audioEl.currentTime = 0;
         setDecks((prev) => ({
           ...prev,
@@ -330,18 +341,20 @@ export function useDjConsoleEngine({
             scratchVelocity: 0,
           },
         }));
-      });
+      };
 
-      audioEl.addEventListener('error', () => {
+      const onError = () => {
+        // Ignore intentionally cleared src during unmount cleanup
+        if (!audioEl.getAttribute('src')) return;
         const msg = 'Unsupported or unreadable audio file on this browser.';
         setDecks((prev) => ({
           ...prev,
           [id]: { ...prev[id], isPlaying: false, error: msg },
         }));
-        onAudioError?.(id, msg);
-      });
+        onAudioErrorRef.current?.(id, msg);
+      };
 
-      audioEl.addEventListener('loadedmetadata', () => {
+      const onLoadedMetadata = () => {
         if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
           setDecks((prev) => ({
             ...prev,
@@ -352,7 +365,11 @@ export function useDjConsoleEngine({
             },
           }));
         }
-      });
+      };
+
+      audioEl.addEventListener('ended', onEnded);
+      audioEl.addEventListener('error', onError);
+      audioEl.addEventListener('loadedmetadata', onLoadedMetadata);
 
       deckGraphRef.current[id] = {
         audioEl,
@@ -367,16 +384,57 @@ export function useDjConsoleEngine({
         splitter,
         analyserL,
         analyserR,
+        onEnded,
+        onError,
+        onLoadedMetadata,
       };
     });
 
-    if (ctx.state === 'suspended') {
-      void ctx.resume();
-    }
     return ctx;
-  }, [onAudioError]);
+  }, []);
 
-  // Synchronize all Web Audio DSP nodes smoothly when deck/mixer parameters change
+  // Expose lazy on-demand Web Audio telemetry helper (zero RAF overhead)
+  useEffect(() => {
+    const win = window as unknown as Record<string, unknown>;
+    win.__getNovaAudioTelemetry = () => {
+      const ctx = ctxRef.current;
+      if (!ctx) return null;
+      const gA = deckGraphRef.current.A;
+      const gB = deckGraphRef.current.B;
+      const sr = ctx.sampleRate;
+      const ts = timeScratchRef.current;
+      const fs = freqScratchRef.current;
+      return {
+        contextState: ctx.state,
+        sampleRate: sr,
+        crossfader: crossfaderRef.current,
+        masterVolume: masterMutedRef.current ? 0 : masterVolRef.current,
+        masterBands: masterAnalyserLRef.current
+          ? measureFrequencyBands(masterAnalyserLRef.current, sr, ts, fs)
+          : null,
+        deckA: {
+          isPlaying: decksRef.current.A.isPlaying,
+          playbackRate: gA?.audioEl.playbackRate ?? 1,
+          preservesPitch: gA?.audioEl.preservesPitch ?? decksRef.current.A.keyLock,
+          currentTime: gA?.audioEl.currentTime ?? decksRef.current.A.currentTimeSec,
+          bands: gA ? measureFrequencyBands(gA.analyserL, sr, ts, fs) : null,
+        },
+        deckB: {
+          isPlaying: decksRef.current.B.isPlaying,
+          playbackRate: gB?.audioEl.playbackRate ?? 1,
+          preservesPitch: gB?.audioEl.preservesPitch ?? decksRef.current.B.keyLock,
+          currentTime: gB?.audioEl.currentTime ?? decksRef.current.B.currentTimeSec,
+          bands: gB ? measureFrequencyBands(gB.analyserL, sr, ts, fs) : null,
+        },
+        decodedBuffers: decodedAudioBufferCache.size,
+      };
+    };
+    return () => {
+      delete win.__getNovaAudioTelemetry;
+    };
+  }, []);
+
+  // Synchronize DSP nodes cleanly when mixer/deck parameters change
   useEffect(() => {
     const ctx = ctxRef.current;
     if (!ctx) return;
@@ -411,10 +469,23 @@ export function useDjConsoleEngine({
     });
   }, [decks, crossfader, masterVolume, masterMuted, pitchBend]);
 
-  // Real-time RAF loop + live Web Audio FFT telemetry export
+  // Demand-driven throttled RAF (~24fps) ONLY when playing or peak-hold meters are decaying
+  const anyDeckPlaying = decks.A.isPlaying || decks.B.isPlaying;
+
   useEffect(() => {
+    const hasResidualMeters =
+      peakHoldRef.current.A.l > 0.01 ||
+      peakHoldRef.current.B.l > 0.01 ||
+      peakHoldRef.current.M.l > 0.01;
+
+    if (!anyDeckPlaying && !hasResidualMeters && scratchBurstToken === 0) {
+      return;
+    }
+
     let rafId = 0;
-    let lastTime = performance.now();
+    let lastClockTime = performance.now();
+    let lastEmitTime = 0;
+    const ts = timeScratchRef.current;
 
     const updatePeak = (
       key: 'A' | 'B' | 'M',
@@ -427,9 +498,9 @@ export function useDjConsoleEngine({
       const pR = Math.max(sigR.rms, sigR.truePeak);
 
       if (pL >= hold.l || nowMs - hold.t > 1100) hold.l = pL;
-      else hold.l = Math.max(pL, hold.l - 0.012);
+      else hold.l = Math.max(pL, hold.l - 0.02);
       if (pR >= hold.r || nowMs - hold.t > 1100) hold.r = pR;
-      else hold.r = Math.max(pR, hold.r - 0.012);
+      else hold.r = Math.max(pR, hold.r - 0.02);
 
       const isOverload = sigL.truePeak >= 0.96 || sigR.truePeak >= 0.96;
       if (isOverload || pL >= hold.l || pR >= hold.r) {
@@ -447,106 +518,103 @@ export function useDjConsoleEngine({
     };
 
     const tick = (nowMs: number) => {
-      const dt = Math.min(0.1, (nowMs - lastTime) / 1000);
-      lastTime = nowMs;
+      // Throttle state commits to ~24Hz (42ms) to keep waveforms & DOM fast
+      if (nowMs - lastEmitTime < 42) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+      const dt = Math.min(0.15, (nowMs - lastClockTime) / 1000);
+      lastClockTime = nowMs;
+      lastEmitTime = nowMs;
 
-      (['A', 'B'] as DeckId[]).forEach((id) => {
-        const g = deckGraphRef.current[id];
-        const d = decksRef.current[id];
-        if (g && d.isPlaying && !isScratchHoldRef.current[id]) {
-          let cur = g.audioEl.currentTime;
-          if (d.loopActive && d.loopEndSec > d.loopStartSec + 0.1 && cur >= d.loopEndSec) {
-            cur = d.loopStartSec;
-            g.audioEl.currentTime = cur;
-          }
-          const rate = 1 + d.tempoPct / 100 + pitchBendRef.current[id];
-          const deltaDeg = dt * 200 * rate;
+      const playingA = decksRef.current.A.isPlaying && !isScratchHoldRef.current.A;
+      const playingB = decksRef.current.B.isPlaying && !isScratchHoldRef.current.B;
 
-          setDecks((prev) => ({
-            ...prev,
-            [id]: {
-              ...prev[id],
-              currentTimeSec: Number(cur.toFixed(3)),
-              jogAngleDeg: (prev[id].jogAngleDeg + deltaDeg) % 360000,
+      if (playingA || playingB) {
+        setDecks((prev) => {
+          let nextA = prev.A;
+          let nextB = prev.B;
+
+          (['A', 'B'] as DeckId[]).forEach((id) => {
+            const g = deckGraphRef.current[id];
+            const d = id === 'A' ? prev.A : prev.B;
+            if (!g || !d.isPlaying || isScratchHoldRef.current[id]) return;
+
+            let cur = g.audioEl.currentTime;
+            if (d.loopActive && d.loopEndSec > d.loopStartSec + 0.1 && cur >= d.loopEndSec) {
+              cur = d.loopStartSec;
+              g.audioEl.currentTime = cur;
+            }
+            const rate = 1 + d.tempoPct / 100 + pitchBendRef.current[id];
+            const deltaDeg = dt * 200 * rate;
+            const updated: DjDeckState = {
+              ...d,
+              currentTimeSec: Number(cur.toFixed(2)),
+              jogAngleDeg: (d.jogAngleDeg + deltaDeg) % 360000,
               scratchVelocity: 0,
-            },
-          }));
-        }
-      });
+            };
+            if (id === 'A') nextA = updated;
+            else nextB = updated;
+          });
+
+          return { A: nextA, B: nextB };
+        });
+      }
 
       const gA = deckGraphRef.current.A;
       const gB = deckGraphRef.current.B;
-      const sigA_L = gA ? measureAnalyserSignal(gA.analyserL) : { rms: 0, truePeak: 0 };
-      const sigA_R = gA ? measureAnalyserSignal(gA.analyserR) : { rms: 0, truePeak: 0 };
-      const sigB_L = gB ? measureAnalyserSignal(gB.analyserL) : { rms: 0, truePeak: 0 };
-      const sigB_R = gB ? measureAnalyserSignal(gB.analyserR) : { rms: 0, truePeak: 0 };
+      const sigA_L = gA ? measureAnalyserSignal(gA.analyserL, ts) : { rms: 0, truePeak: 0 };
+      const sigA_R = gA ? measureAnalyserSignal(gA.analyserR, ts) : { rms: 0, truePeak: 0 };
+      const sigB_L = gB ? measureAnalyserSignal(gB.analyserL, ts) : { rms: 0, truePeak: 0 };
+      const sigB_R = gB ? measureAnalyserSignal(gB.analyserR, ts) : { rms: 0, truePeak: 0 };
 
-      setMeterA(
-        sigA_L.rms > 0.005 || sigA_R.rms > 0.005 || peakHoldRef.current.A.l > 0.01
-          ? updatePeak('A', sigA_L, sigA_R, nowMs)
-          : EMPTY_METER
-      );
-      setMeterB(
-        sigB_L.rms > 0.005 || sigB_R.rms > 0.005 || peakHoldRef.current.B.l > 0.01
-          ? updatePeak('B', sigB_L, sigB_R, nowMs)
-          : EMPTY_METER
-      );
+      if (sigA_L.rms > 0.005 || sigA_R.rms > 0.005 || peakHoldRef.current.A.l > 0.01) {
+        setMeterA(updatePeak('A', sigA_L, sigA_R, nowMs));
+      } else {
+        setMeterA((prev) => (prev === EMPTY_METER ? prev : EMPTY_METER));
+      }
+
+      if (sigB_L.rms > 0.005 || sigB_R.rms > 0.005 || peakHoldRef.current.B.l > 0.01) {
+        setMeterB(updatePeak('B', sigB_L, sigB_R, nowMs));
+      } else {
+        setMeterB((prev) => (prev === EMPTY_METER ? prev : EMPTY_METER));
+      }
 
       if (masterAnalyserLRef.current && masterAnalyserRRef.current) {
-        const sigM_L = measureAnalyserSignal(masterAnalyserLRef.current);
-        const sigM_R = measureAnalyserSignal(masterAnalyserRRef.current);
-        setMasterMeter(
-          sigM_L.rms > 0.005 || sigM_R.rms > 0.005 || peakHoldRef.current.M.l > 0.01
-            ? updatePeak('M', sigM_L, sigM_R, nowMs)
-            : EMPTY_METER
-        );
+        const sigM_L = measureAnalyserSignal(masterAnalyserLRef.current, ts);
+        const sigM_R = measureAnalyserSignal(masterAnalyserRRef.current, ts);
+        if (sigM_L.rms > 0.005 || sigM_R.rms > 0.005 || peakHoldRef.current.M.l > 0.01) {
+          setMasterMeter(updatePeak('M', sigM_L, sigM_R, nowMs));
+        } else {
+          setMasterMeter((prev) => (prev === EMPTY_METER ? prev : EMPTY_METER));
+        }
       }
 
-      // Live Web Audio telemetry snapshot for verification
-      const ctx = ctxRef.current;
-      if (ctx) {
-        const sr = ctx.sampleRate;
-        (window as unknown as Record<string, unknown>).__NOVA_AUDIO_TELEMETRY__ = {
-          contextState: ctx.state,
-          sampleRate: sr,
-          crossfader: crossfaderRef.current,
-          masterVolume: masterMutedRef.current ? 0 : masterVolRef.current,
-          masterBands: masterAnalyserLRef.current
-            ? measureFrequencyBands(masterAnalyserLRef.current, sr)
-            : null,
-          deckA: {
-            isPlaying: decksRef.current.A.isPlaying,
-            playbackRate: gA?.audioEl.playbackRate ?? 1,
-            preservesPitch: gA?.audioEl.preservesPitch ?? decksRef.current.A.keyLock,
-            currentTime: gA?.audioEl.currentTime ?? decksRef.current.A.currentTimeSec,
-            bands: gA ? measureFrequencyBands(gA.analyserL, sr) : null,
-          },
-          deckB: {
-            isPlaying: decksRef.current.B.isPlaying,
-            playbackRate: gB?.audioEl.playbackRate ?? 1,
-            preservesPitch: gB?.audioEl.preservesPitch ?? decksRef.current.B.keyLock,
-            currentTime: gB?.audioEl.currentTime ?? decksRef.current.B.currentTimeSec,
-            bands: gB ? measureFrequencyBands(gB.analyserL, sr) : null,
-          },
-          decodedBuffers: Object.keys(audioBuffersRef.current).length,
-        };
-      }
+      const stillActive =
+        decksRef.current.A.isPlaying ||
+        decksRef.current.B.isPlaying ||
+        peakHoldRef.current.A.l > 0.01 ||
+        peakHoldRef.current.B.l > 0.01 ||
+        peakHoldRef.current.M.l > 0.01;
 
-      rafId = requestAnimationFrame(tick);
+      if (stillActive) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        setMeterA(EMPTY_METER);
+        setMeterB(EMPTY_METER);
+        setMasterMeter(EMPTY_METER);
+      }
     };
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, []);
+  }, [anyDeckPlaying, scratchBurstToken]);
 
-  const resolveMediaUrl = useCallback(
-    (media: DawMediaItem): { url?: string; catalog?: Track } => {
-      const cat = catalogTracks.find((t) => t.id === media.sourceTrackId);
-      const url = media.audioUrl || (cat ? getOrCreateTrackAudioUrl(cat) : undefined);
-      return { url, catalog: cat };
-    },
-    [catalogTracks]
-  );
+  const resolveMediaUrl = useCallback((media: DawMediaItem): { url?: string; catalog?: Track } => {
+    const cat = catalogTracksRef.current.find((t) => t.id === media.sourceTrackId);
+    const url = media.audioUrl || (cat ? getOrCreateTrackAudioUrl(cat) : undefined);
+    return { url, catalog: cat };
+  }, []);
 
   const loadTrackToDeck = useCallback(
     (id: DeckId, media: DawMediaItem, autoPlay = false) => {
@@ -600,7 +668,7 @@ export function useDjConsoleEngine({
         window.setTimeout(() => {
           const graph = deckGraphRef.current[id];
           if (graph) {
-            onBeforeDjPlay();
+            onBeforeDjPlayRef.current();
             void graph.audioEl
               .play()
               .then(() => {
@@ -616,7 +684,7 @@ export function useDjConsoleEngine({
         }, 50);
       }
     },
-    [resolveMediaUrl, ensureAudioGraph, onBeforeDjPlay]
+    [resolveMediaUrl, ensureAudioGraph]
   );
 
   const pauseBothDecks = useCallback(() => {
@@ -638,14 +706,48 @@ export function useDjConsoleEngine({
     }
   }, [globalIsPlaying, pauseBothDecks]);
 
+  // Clean up deck HTMLAudioElements, event listeners, and DSP nodes on unmount (preserve shared AudioContext)
   useEffect(() => {
     return () => {
-      pauseBothDecks();
-      if (ctxRef.current && ctxRef.current.state !== 'closed') {
-        void ctxRef.current.close();
+      (['A', 'B'] as DeckId[]).forEach((id) => {
+        const g = deckGraphRef.current[id];
+        if (!g) return;
+        g.audioEl.pause();
+        g.audioEl.removeEventListener('ended', g.onEnded);
+        g.audioEl.removeEventListener('error', g.onError);
+        g.audioEl.removeEventListener('loadedmetadata', g.onLoadedMetadata);
+        g.audioEl.removeAttribute('src');
+        g.audioEl.load();
+        try {
+          g.sourceNode.disconnect();
+          g.trimGain.disconnect();
+          g.eqLow.disconnect();
+          g.eqMid.disconnect();
+          g.eqHigh.disconnect();
+          g.sweepFilter.disconnect();
+          g.channelGain.disconnect();
+          g.crossfadeGain.disconnect();
+          g.splitter.disconnect();
+        } catch {
+          // ignore already disconnected nodes
+        }
+      });
+      deckGraphRef.current = {};
+
+      try {
+        masterBusGainRef.current?.disconnect();
+        masterLimiterRef.current?.disconnect();
+        masterSplitterRef.current?.disconnect();
+      } catch {
+        // ignore
       }
+      masterBusGainRef.current = null;
+      masterLimiterRef.current = null;
+      masterSplitterRef.current = null;
+      masterAnalyserLRef.current = null;
+      masterAnalyserRRef.current = null;
     };
-  }, [pauseBothDecks]);
+  }, []);
 
   const togglePlayDeck = useCallback(
     async (id: DeckId, mediaItems: DawMediaItem[]) => {
@@ -663,7 +765,7 @@ export function useDjConsoleEngine({
       if (!url) {
         const msg = 'No playable audio source available for this item.';
         setDecks((prev) => ({ ...prev, [id]: { ...prev[id], error: msg } }));
-        onAudioError?.(id, msg);
+        onAudioErrorRef.current?.(id, msg);
         return;
       }
 
@@ -679,7 +781,7 @@ export function useDjConsoleEngine({
           [id]: { ...prev[id], isPlaying: false },
         }));
       } else {
-        onBeforeDjPlay();
+        onBeforeDjPlayRef.current();
         g.audioEl.playbackRate = Math.max(0.5, Math.min(1.8, 1 + deck.tempoPct / 100));
         g.audioEl.preservesPitch = deck.keyLock;
         if (Math.abs(g.audioEl.currentTime - deck.currentTimeSec) > 0.15) {
@@ -697,11 +799,11 @@ export function useDjConsoleEngine({
             ...prev,
             [id]: { ...prev[id], isPlaying: false, error: msg },
           }));
-          onAudioError?.(id, msg);
+          onAudioErrorRef.current?.(id, msg);
         }
       }
     },
-    [ensureAudioGraph, resolveMediaUrl, onBeforeDjPlay, onAudioError]
+    [ensureAudioGraph, resolveMediaUrl]
   );
 
   const stopDeck = useCallback((id: DeckId) => {
@@ -736,7 +838,7 @@ export function useDjConsoleEngine({
     }
     setDecks((prev) => ({
       ...prev,
-      [id]: { ...prev[id], currentTimeSec: Number(clamped.toFixed(3)) },
+      [id]: { ...prev[id], currentTimeSec: Number(clamped.toFixed(2)) },
     }));
   }, []);
 
@@ -879,24 +981,23 @@ export function useDjConsoleEngine({
           ...prev,
           [id]: {
             ...prev[id],
-            currentTimeSec: Number(nextSec.toFixed(3)),
+            currentTimeSec: Number(nextSec.toFixed(2)),
             jogAngleDeg: (prev[id].jogAngleDeg + deltaDeg) % 360000,
             scratchVelocity: velocityDegPerSec,
           },
         }));
 
         const nowPerf = performance.now();
+        const srcBuf = deck.mediaId ? decodedAudioBufferCache.get(deck.mediaId) : undefined;
         if (
           Math.abs(velocityDegPerSec) > 35 &&
-          nowPerf - lastScratchAtRef.current[id] > 38 &&
-          deck.mediaId &&
-          audioBuffersRef.current[deck.mediaId]
+          nowPerf - lastScratchAtRef.current[id] > 42 &&
+          srcBuf
         ) {
           lastScratchAtRef.current[id] = nowPerf;
           const ctx = ensureAudioGraph();
           const graph = deckGraphRef.current[id];
-          const srcBuf = audioBuffersRef.current[deck.mediaId];
-          if (graph && srcBuf) {
+          if (graph) {
             const grainDur = 0.068;
             const grainSamples = Math.max(256, Math.floor(grainDur * srcBuf.sampleRate));
             const outBuf = ctx.createBuffer(srcBuf.numberOfChannels, grainSamples, srcBuf.sampleRate);
@@ -922,6 +1023,7 @@ export function useDjConsoleEngine({
             );
             grainNode.connect(graph.trimGain);
             grainNode.start();
+            setScratchBurstToken((n) => n + 1);
           }
         }
       } else {
@@ -976,29 +1078,55 @@ export function useDjConsoleEngine({
     }));
   }, []);
 
-  return {
-    decks,
-    crossfader,
-    setCrossfader,
-    meterA,
-    meterB,
-    masterMeter,
-    keyLockSupported,
-    loadTrackToDeck,
-    togglePlayDeck,
-    stopDeck,
-    seekDeck,
-    handleCueButton,
-    setCuePointAtPlayhead,
-    triggerHotCue,
-    clearHotCue,
-    toggleBeatLoop,
-    syncDeckBpm,
-    grabJog,
-    scratchDeck,
-    releaseJog,
-    updateDeckParam,
-    updateDeckEq,
-    pauseBothDecks,
-  };
+  return useMemo(
+    () => ({
+      decks,
+      crossfader,
+      setCrossfader,
+      meterA,
+      meterB,
+      masterMeter,
+      keyLockSupported,
+      loadTrackToDeck,
+      togglePlayDeck,
+      stopDeck,
+      seekDeck,
+      handleCueButton,
+      setCuePointAtPlayhead,
+      triggerHotCue,
+      clearHotCue,
+      toggleBeatLoop,
+      syncDeckBpm,
+      grabJog,
+      scratchDeck,
+      releaseJog,
+      updateDeckParam,
+      updateDeckEq,
+      pauseBothDecks,
+    }),
+    [
+      decks,
+      crossfader,
+      meterA,
+      meterB,
+      masterMeter,
+      keyLockSupported,
+      loadTrackToDeck,
+      togglePlayDeck,
+      stopDeck,
+      seekDeck,
+      handleCueButton,
+      setCuePointAtPlayhead,
+      triggerHotCue,
+      clearHotCue,
+      toggleBeatLoop,
+      syncDeckBpm,
+      grabJog,
+      scratchDeck,
+      releaseJog,
+      updateDeckParam,
+      updateDeckEq,
+      pauseBothDecks,
+    ]
+  );
 }

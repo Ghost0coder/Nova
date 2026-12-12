@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -50,7 +51,7 @@ function formatDeckTime(sec: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
 }
 
-export function DjDeckUnit({
+export const DjDeckUnit = memo(function DjDeckUnit({
   deck,
   audioBuffer,
   fallbackPeaks,
@@ -241,12 +242,12 @@ export function DjDeckUnit({
 
       {/* Main Platter + Transport / Hot Cues / Loops + Pitch Fader */}
       <div
-        className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 min-[1400px]:gap-2.5 ${
+        className={`flex flex-wrap items-center justify-between gap-1.5 min-[1400px]:gap-2.5 ${
           isA ? '' : 'sm:flex-row-reverse'
         }`}
       >
         {/* Performance Pads, Loops & Transport */}
-        <div className="flex flex-1 min-w-0 flex-col gap-2">
+        <div className="flex flex-[1_1_168px] min-w-[168px] flex-col gap-2">
           {/* 4 Hot Cues */}
           <div>
             <div className="mb-1 flex items-center justify-between text-[8px] font-bold uppercase tracking-wider text-[#6B7280]">
@@ -509,4 +510,4 @@ export function DjDeckUnit({
       )}
     </section>
   );
-}
+});

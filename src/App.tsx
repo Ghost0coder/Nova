@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { DownloadOptionsModal } from './components/common/DownloadOptionsModal';
 import { PlaylistModal } from './components/common/PlaylistModal';
 import { BottomPlayer } from './components/layout/BottomPlayer';
@@ -6,10 +6,19 @@ import { FullScreenPlayer } from './components/layout/FullScreenPlayer';
 import { TopNav } from './components/layout/TopNav';
 import { TuneWaveProvider, useTuneWave } from './context/TuneWaveContext';
 import { HomePage } from './pages/HomePage';
-import { LibraryPage } from './pages/LibraryPage';
-import { MixingPage } from './pages/MixingPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { StudioPage } from './pages/StudioPage';
+
+const LibraryPage = lazy(() =>
+  import('./pages/LibraryPage').then((m) => ({ default: m.LibraryPage }))
+);
+const StudioPage = lazy(() =>
+  import('./pages/StudioPage').then((m) => ({ default: m.StudioPage }))
+);
+const MixingPage = lazy(() =>
+  import('./pages/MixingPage').then((m) => ({ default: m.MixingPage }))
+);
+const ProfilePage = lazy(() =>
+  import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage }))
+);
 
 function NovaShell() {
   const { activePage } = useTuneWave();
@@ -47,7 +56,15 @@ function NovaShell() {
             : 'mx-auto max-w-[1440px] px-4 pt-6 pb-24 sm:px-6 sm:pt-8 md:pb-20'
         }
       >
-        {renderPage()}
+        <Suspense
+          fallback={
+            <div className="flex min-h-[260px] items-center justify-center text-xs font-medium text-[#8EB2BE]">
+              Loading workspace...
+            </div>
+          }
+        >
+          {renderPage()}
+        </Suspense>
       </main>
       <BottomPlayer />
       <FullScreenPlayer />

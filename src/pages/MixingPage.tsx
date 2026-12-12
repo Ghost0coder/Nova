@@ -14,6 +14,14 @@ import { DawClip, DawMediaItem, DawSnapshot, DawTrack } from '../types/daw';
 import { DeckId } from '../types/dj';
 import { Track } from '../types/music';
 import {
+  decodedAudioBufferCache,
+  decodedNormalizeCache,
+  decodedPeaksCache,
+  failedAudioDecodeIds,
+  getSharedAudioContext,
+  getSharedDecodeContext,
+} from '../utils/audioContext';
+import {
   computeNormalizeGain,
   decodeMediaBuffer,
   extractRealWaveformPeaks,
@@ -54,36 +62,47 @@ export function MixingPage() {
 
     const usedCatalog = catalogTracks.filter((t): t is Track => Boolean(t));
 
-    const seededMedia: DawMediaItem[] = usedCatalog.map((t, idx) => ({
-      id: `media-${t.id}`,
-      name: t.fileName || `${t.title}.${(t.fileFormat || 'WAV').toLowerCase()}`,
-      durationSec: t.duration || 24,
-      sizeBytes: t.fileSizeBytes || 4_400_000,
-      format: t.fileFormat || 'WAV',
-      sourceTrackId: t.id,
-      audioUrl: t.audioUrl,
-      peaks: [],
-      normalizeGain: 1.15,
-      color: TRACK_COLORS[idx % TRACK_COLORS.length],
-    }));
+    const seededMedia: DawMediaItem[] = usedCatalog.map((t, idx) => {
+      const mediaId = `media-${t.id}`;
+      const cachedBuf = decodedAudioBufferCache.get(mediaId);
+      const cachedPeaks = decodedPeaksCache.get(mediaId) ?? [];
+      return {
+        id: mediaId,
+        name: t.fileName || `${t.title}.${(t.fileFormat || 'WAV').toLowerCase()}`,
+        durationSec: cachedBuf ? Number(cachedBuf.duration.toFixed(2)) : t.duration || 24,
+        sizeBytes: t.fileSizeBytes || 4_400_000,
+        format: t.fileFormat || 'WAV',
+        sourceTrackId: t.id,
+        audioUrl: t.audioUrl,
+        peaks: cachedPeaks,
+        normalizeGain: decodedNormalizeCache.get(mediaId) ?? 1.15,
+        color: TRACK_COLORS[idx % TRACK_COLORS.length],
+      };
+    });
 
-    const seededClips: DawClip[] = seededMedia.slice(0, 3).map((m, idx) => ({
-      id: `clip-init-${idx + 1}`,
-      trackId: seededTracks[idx].id,
-      mediaId: m.id,
-      name: m.name.replace(/\.[^/.]+$/, ''),
-      startSec: idx === 0 ? 0 : idx === 1 ? 4 : 2,
-      trimStartSec: 0,
-      durationSec: Math.min(24, m.durationSec),
-      maxMediaDurationSec: m.durationSec,
-      volume: 0.9,
-      pan: 0,
-      fadeInSec: idx === 2 ? 1.5 : 0,
-      fadeOutSec: 0.8,
-      normalize: false,
-      peaks: m.peaks,
-      color: TRACK_COLORS[idx % TRACK_COLORS.length],
-    }));
+    const seededClips: DawClip[] = seededMedia.slice(0, 3).map((m, idx) => {
+      const trimDur = Math.min(24, m.durationSec);
+      return {
+        id: `clip-init-${idx + 1}`,
+        trackId: seededTracks[idx].id,
+        mediaId: m.id,
+        name: m.name.replace(/\.[^/.]+$/, ''),
+        startSec: idx === 0 ? 0 : idx === 1 ? 4 : 2,
+        trimStartSec: 0,
+        durationSec: trimDur,
+        maxMediaDurationSec: m.durationSec,
+        volume: 0.9,
+        pan: 0,
+        fadeInSec: idx === 2 ? 1.5 : 0,
+        fadeOutSec: 0.8,
+        normalize: false,
+        peaks:
+          m.peaks.length > 0
+            ? slicePeaksForClip(m.peaks, 0, trimDur, m.durationSec)
+            : [],
+        color: TRACK_COLORS[idx % TRACK_COLORS.length],
+      };
+    });
 
     return { seededTracks, seededMedia, seededClips };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -127,14 +146,15 @@ export function MixingPage() {
   const [trackLevels, setTrackLevels] = useState<Record<string, number>>({});
   const [masterLevel, setMasterLevel] = useState(0);
 
-  // Audio refs
-  const audioCtxRef = useRef<AudioContext | null>(null);
+  // Audio refs backed by shared AudioContext & global buffer cache
   const masterGainRef = useRef<GainNode | null>(null);
   const masterAnalyserRef = useRef<AnalyserNode | null>(null);
   const trackNodesRef = useRef<Map<string, ActiveTrackNodes>>(new Map());
-  const bufferCacheRef = useRef<Map<string, AudioBuffer>>(new Map());
-  const [audioBuffers, setAudioBuffers] = useState<Record<string, AudioBuffer>>({});
-  const decodeCtxRef = useRef<OfflineAudioContext | null>(null);
+  const inFlightDecodeRef = useRef<Set<string>>(new Set());
+  const dawScratchRef = useRef<Uint8Array<ArrayBuffer>>(new Uint8Array(256));
+  const [audioBuffers, setAudioBuffers] = useState<Record<string, AudioBuffer>>(() =>
+    Object.fromEntries(decodedAudioBufferCache.entries())
+  );
   const rafRef = useRef<number | null>(null);
   const startWallTimeRef = useRef(0);
   const startOffsetRef = useRef(0);
@@ -184,65 +204,50 @@ export function MixingPage() {
     setRedoStack([]);
   }, []);
 
-  // Decode real PCM AudioBuffer waveforms for initial/newly added media
-  useEffect(() => {
-    let cancelled = false;
-    const decodeAll = async () => {
-      if (!decodeCtxRef.current) {
-        decodeCtxRef.current = new OfflineAudioContext(1, 1024, 44100);
-      }
-      const ctx = audioCtxRef.current ?? decodeCtxRef.current;
-      for (const media of mediaItems) {
-        if (bufferCacheRef.current.has(media.id)) continue;
+  // On-demand decode ONLY for tracks currently active in Deck A, Deck B, Timeline clips, or uploads (avoids decoding all 22+ tracks up front)
+  const clipMediaIdsKey = useMemo(
+    () => Array.from(new Set(clips.map((c) => c.mediaId))).sort().join(','),
+    [clips]
+  );
+
+  // Cleanly stop & release DAW Web Audio nodes on unmount (preserve shared AudioContext)
+  const stopMixEngine = useCallback(() => {
+    trackNodesRef.current.forEach((nodes) => {
+      nodes.sources.forEach((src) => {
         try {
-          const buf = await decodeMediaBuffer(ctx, media, catalogTracks);
-          if (!buf || cancelled) continue;
-          bufferCacheRef.current.set(media.id, buf);
-          const realPeaks = extractRealWaveformPeaks(buf, 240);
-          const normGain = computeNormalizeGain(buf);
-          if (cancelled) return;
-
-          setAudioBuffers((prev) => ({ ...prev, [media.id]: buf }));
-
-          setMediaItems((prev) =>
-            prev.map((m) =>
-              m.id === media.id
-                ? {
-                    ...m,
-                    durationSec: Number(buf.duration.toFixed(2)),
-                    peaks: realPeaks,
-                    normalizeGain: normGain,
-                  }
-                : m
-            )
-          );
-          setClips((prev) =>
-            prev.map((c) =>
-              c.mediaId === media.id
-                ? {
-                    ...c,
-                    maxMediaDurationSec: Number(buf.duration.toFixed(2)),
-                    durationSec: Math.min(c.durationSec, Number(buf.duration.toFixed(2))),
-                    peaks: slicePeaksForClip(
-                      realPeaks,
-                      c.trimStartSec,
-                      Math.min(c.durationSec, buf.duration),
-                      buf.duration
-                    ),
-                  }
-                : c
-            )
-          );
+          src.stop();
+          src.disconnect();
         } catch {
-          // Leave existing waveform if decode unavailable
+          // already ended
         }
+      });
+      try {
+        nodes.gain.disconnect();
+        nodes.panner.disconnect();
+        nodes.analyser.disconnect();
+      } catch {
+        // ignore
       }
-    };
-    void decodeAll();
-    return () => {
-      cancelled = true;
-    };
-  }, [mediaItems, catalogTracks]);
+    });
+    trackNodesRef.current.clear();
+
+    try {
+      masterGainRef.current?.disconnect();
+      masterAnalyserRef.current?.disconnect();
+    } catch {
+      // ignore
+    }
+    masterGainRef.current = null;
+    masterAnalyserRef.current = null;
+
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    setIsPlayingMix(false);
+    setTrackLevels({});
+    setMasterLevel(0);
+  }, []);
 
   // Sync tracks pushed via "Mix" button in Home/Library
   useEffect(() => {
@@ -330,27 +335,6 @@ export function MixingPage() {
 
   const hasSolo = useMemo(() => dawTracks.some((t) => t.solo), [dawTracks]);
 
-  const stopMixEngine = useCallback(() => {
-    trackNodesRef.current.forEach((nodes) => {
-      nodes.sources.forEach((src) => {
-        try {
-          src.stop();
-        } catch {
-          // already ended
-        }
-      });
-    });
-    trackNodesRef.current.clear();
-
-    if (rafRef.current) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-    setIsPlayingMix(false);
-    setTrackLevels({});
-    setMasterLevel(0);
-  }, []);
-
   const knownCatalogIdsRef = useRef<Set<string>>(
     new Set(initialData.seededMedia.map((m) => m.sourceTrackId).filter((x): x is string => Boolean(x)))
   );
@@ -392,7 +376,6 @@ export function MixingPage() {
 
   const dj = useDjConsoleEngine({
     catalogTracks,
-    audioBuffers,
     masterVolume,
     masterMuted,
     onBeforeDjPlay: handleBeforeDjPlay,
@@ -410,6 +393,86 @@ export function MixingPage() {
     dj.loadTrackToDeck('B', deckBMedia);
   }, [mediaItems, dj]);
 
+  // Decode real PCM AudioBuffer waveforms on demand ONLY for Deck A, Deck B, or Timeline clips
+  const deckAMediaId = dj.decks.A.mediaId;
+  const deckBMediaId = dj.decks.B.mediaId;
+
+  useEffect(() => {
+    let cancelled = false;
+    const activeIds = new Set<string>(
+      clipMediaIdsKey ? clipMediaIdsKey.split(',').filter(Boolean) : []
+    );
+    if (deckAMediaId) activeIds.add(deckAMediaId);
+    if (deckBMediaId) activeIds.add(deckBMediaId);
+
+    const targets = mediaItems.filter(
+      (m) =>
+        (activeIds.has(m.id) || m.isRecording) &&
+        !decodedAudioBufferCache.has(m.id) &&
+        !failedAudioDecodeIds.has(m.id) &&
+        !inFlightDecodeRef.current.has(m.id)
+    );
+    if (targets.length === 0) return;
+
+    const decodeNeeded = async () => {
+      const ctx = getSharedDecodeContext();
+      for (const media of targets) {
+        if (cancelled || decodedAudioBufferCache.has(media.id)) continue;
+        inFlightDecodeRef.current.add(media.id);
+        try {
+          const buf = await decodeMediaBuffer(ctx, media, catalogTracks);
+          inFlightDecodeRef.current.delete(media.id);
+          if (!buf || cancelled) continue;
+
+          decodedAudioBufferCache.set(media.id, buf);
+          const realPeaks = extractRealWaveformPeaks(buf, 240);
+          const normGain = computeNormalizeGain(buf);
+          decodedPeaksCache.set(media.id, realPeaks);
+          decodedNormalizeCache.set(media.id, normGain);
+          if (cancelled) return;
+
+          setAudioBuffers((prev) => ({ ...prev, [media.id]: buf }));
+          setMediaItems((prev) =>
+            prev.map((m) =>
+              m.id === media.id
+                ? {
+                    ...m,
+                    durationSec: Number(buf.duration.toFixed(2)),
+                    peaks: realPeaks,
+                    normalizeGain: normGain,
+                  }
+                : m
+            )
+          );
+          setClips((prev) =>
+            prev.map((c) =>
+              c.mediaId === media.id
+                ? {
+                    ...c,
+                    maxMediaDurationSec: Number(buf.duration.toFixed(2)),
+                    durationSec: Math.min(c.durationSec, Number(buf.duration.toFixed(2))),
+                    peaks: slicePeaksForClip(
+                      realPeaks,
+                      c.trimStartSec,
+                      Math.min(c.durationSec, buf.duration),
+                      buf.duration
+                    ),
+                  }
+                : c
+            )
+          );
+        } catch {
+          inFlightDecodeRef.current.delete(media.id);
+          failedAudioDecodeIds.add(media.id);
+        }
+      }
+    };
+    void decodeNeeded();
+    return () => {
+      cancelled = true;
+    };
+  }, [mediaItems, catalogTracks, deckAMediaId, deckBMediaId, clipMediaIdsKey]);
+
   // Stop DAW engine when global BottomPlayer starts playing
   useEffect(() => {
     if (globalIsPlaying && isPlayingMix) {
@@ -417,15 +480,12 @@ export function MixingPage() {
     }
   }, [globalIsPlaying, isPlayingMix, stopMixEngine]);
 
-  // Cleanup Web Audio & recorder on unmount
+  // Cleanup DAW playback & recorder on unmount (preserve shared AudioContext)
   useEffect(() => {
     return () => {
       stopMixEngine();
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
         mediaRecorderRef.current.stop();
-      }
-      if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
-        void audioCtxRef.current.close();
       }
     };
   }, [stopMixEngine]);
@@ -445,7 +505,7 @@ export function MixingPage() {
   }, [dawTracks, masterVolume, masterMuted, hasSolo]);
 
   const computeAnalyserRms = (analyser: AnalyserNode): number => {
-    const data = new Uint8Array(analyser.fftSize);
+    const data = dawScratchRef.current;
     analyser.getByteTimeDomainData(data);
     let sumSq = 0;
     for (let i = 0; i < data.length; i += 1) {
@@ -462,8 +522,7 @@ export function MixingPage() {
       stopMixEngine();
       if (clips.length === 0) return;
 
-      const ctx = audioCtxRef.current ?? new AudioContext();
-      audioCtxRef.current = ctx;
+      const ctx = getSharedAudioContext();
       if (ctx.state === 'suspended') {
         await ctx.resume();
       }
@@ -506,11 +565,14 @@ export function MixingPage() {
         const media = mediaItems.find((m) => m.id === clip.mediaId);
         if (!bus || !media) continue;
 
-        let buf = bufferCacheRef.current.get(media.id) ?? null;
+        let buf = decodedAudioBufferCache.get(media.id) ?? null;
         if (!buf) {
           try {
             buf = await decodeMediaBuffer(ctx, media, catalogTracks);
-            if (buf) bufferCacheRef.current.set(media.id, buf);
+            if (buf) {
+              decodedAudioBufferCache.set(media.id, buf);
+              setAudioBuffers((prev) => ({ ...prev, [media.id]: buf! }));
+            }
           } catch {
             buf = null;
           }
@@ -575,25 +637,29 @@ export function MixingPage() {
         bus.sources.push(src);
       }
 
-      const tick = () => {
-        const elapsed = (performance.now() - startWallTimeRef.current) / 1000;
-        const nextPos = startOffsetRef.current + elapsed;
+      let lastEmit = 0;
+      const tick = (nowMs: number) => {
+        if (nowMs - lastEmit >= 42) {
+          lastEmit = nowMs;
+          const elapsed = (nowMs - startWallTimeRef.current) / 1000;
+          const nextPos = startOffsetRef.current + elapsed;
 
-        const nextLevels: Record<string, number> = {};
-        trackNodesRef.current.forEach((node, trId) => {
-          nextLevels[trId] = computeAnalyserRms(node.analyser);
-        });
-        setTrackLevels(nextLevels);
-        if (masterAnalyserRef.current) {
-          setMasterLevel(computeAnalyserRms(masterAnalyserRef.current));
-        }
+          const nextLevels: Record<string, number> = {};
+          trackNodesRef.current.forEach((node, trId) => {
+            nextLevels[trId] = computeAnalyserRms(node.analyser);
+          });
+          setTrackLevels(nextLevels);
+          if (masterAnalyserRef.current) {
+            setMasterLevel(computeAnalyserRms(masterAnalyserRef.current));
+          }
 
-        if (nextPos >= projectDurationSec) {
-          stopMixEngine();
-          setPlayheadSec(0);
-          return;
+          if (nextPos >= projectDurationSec) {
+            stopMixEngine();
+            setPlayheadSec(0);
+            return;
+          }
+          setPlayheadSec(nextPos);
         }
-        setPlayheadSec(nextPos);
         rafRef.current = requestAnimationFrame(tick);
       };
       rafRef.current = requestAnimationFrame(tick);
@@ -948,12 +1014,21 @@ export function MixingPage() {
 
   const handleCleanUpUnused = () => {
     const usedIds = new Set(clips.map((c) => c.mediaId));
-    const removedCount = mediaItems.filter((m) => !usedIds.has(m.id)).length;
-    if (removedCount === 0) return;
+    if (dj.decks.A.mediaId) usedIds.add(dj.decks.A.mediaId);
+    if (dj.decks.B.mediaId) usedIds.add(dj.decks.B.mediaId);
+    const toRemove = mediaItems.filter((m) => !usedIds.has(m.id));
+    if (toRemove.length === 0) return;
+
+    toRemove.forEach((m) => {
+      if (m.isRecording && m.audioUrl) {
+        URL.revokeObjectURL(m.audioUrl);
+      }
+    });
+
     setMediaItems((prev) => prev.filter((m) => usedIds.has(m.id)));
     addNotification(
       'Media Cleaned Up',
-      `Removed ${removedCount} unused ${removedCount === 1 ? 'file' : 'files'} from Media Library.`,
+      `Removed ${toRemove.length} unused ${toRemove.length === 1 ? 'file' : 'files'} from Media Library.`,
       'mix'
     );
   };
@@ -996,13 +1071,15 @@ export function MixingPage() {
         let normalizeGain = 1.2;
 
         try {
-          const ctx = audioCtxRef.current ?? new AudioContext();
+          const ctx = getSharedAudioContext();
           const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
           durationSec = Number(Math.max(1, buf.duration).toFixed(2));
           peaks = extractRealWaveformPeaks(buf, 240);
           normalizeGain = computeNormalizeGain(buf);
           const recMediaId = createId('rec');
-          bufferCacheRef.current.set(recMediaId, buf);
+          decodedAudioBufferCache.set(recMediaId, buf);
+          decodedPeaksCache.set(recMediaId, peaks);
+          decodedNormalizeCache.set(recMediaId, normalizeGain);
           setAudioBuffers((prev) => ({ ...prev, [recMediaId]: buf }));
 
           const recItem: DawMediaItem = {
@@ -1097,7 +1174,7 @@ export function MixingPage() {
         clips,
         mediaItems,
         catalogTracks,
-        bufferCache: bufferCacheRef.current,
+        bufferCache: decodedAudioBufferCache,
         masterVolume,
         masterMuted,
       });

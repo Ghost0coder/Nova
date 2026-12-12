@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { AudioWaveform, ChevronDown, Disc3, Mic, Plus, Search, Sparkles } from 'lucide-react';
 import { DawClip, DawMediaItem, DawTrack, MediaFilter } from '../../types/daw';
 import { DeckId } from '../../types/dj';
@@ -23,7 +23,7 @@ function formatCompactMb(bytes: number): string {
   return `${mb.toFixed(1)} MB`;
 }
 
-export function DawMediaLibrary({
+export const DawMediaLibrary = memo(function DawMediaLibrary({
   mediaItems,
   catalogTracks,
   clips,
@@ -340,4 +340,4 @@ export function DawMediaLibrary({
       </div>
     </aside>
   );
-}
+});

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Download, Heart, ListPlus, Pause, Play, Sliders, Sparkles } from 'lucide-react';
 import { useTuneWave } from '../../context/TuneWaveContext';
 import { Track } from '../../types/music';
@@ -11,7 +12,7 @@ interface TrackRowProps {
   extraAction?: React.ReactNode;
 }
 
-export function TrackRow({ track, index, queue, showStudioActions = false, extraAction }: TrackRowProps) {
+export const TrackRow = memo(function TrackRow({ track, index, queue, showStudioActions = false, extraAction }: TrackRowProps) {
   const {
     currentTrack,
     isPlaying,
@@ -185,4 +186,4 @@ export function TrackRow({ track, index, queue, showStudioActions = false, extra
       </div>
     </div>
   );
-}
+});
