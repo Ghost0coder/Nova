@@ -40,6 +40,11 @@ export function StudioPage() {
     studioSelectedTrackId,
     setStudioSelectedTrackId,
     addNotification,
+    currentTrack,
+    isPlaying: globalIsPlaying,
+    playTrack,
+    togglePlayPause,
+    pausePlayback,
   } = useTuneWave();
 
   const [activeTab, setActiveTab] = useState<StudioTab>('vocal');
@@ -92,6 +97,14 @@ export function StudioPage() {
     setPreviewPlaying(false);
     setPreviewTime(0);
   }, [selectedTrack?.id]);
+
+  // Stop Studio stem preview when global player starts so dual audio never clashes
+  useEffect(() => {
+    if (globalIsPlaying && studioAudioRef.current && !studioAudioRef.current.paused) {
+      studioAudioRef.current.pause();
+      setPreviewPlaying(false);
+    }
+  }, [globalIsPlaying]);
 
   useEffect(() => {
     return () => {
@@ -162,6 +175,7 @@ export function StudioPage() {
       audio.pause();
       setPreviewPlaying(false);
     } else {
+      pausePlayback();
       await audio.play();
       setPreviewPlaying(true);
     }
@@ -287,16 +301,44 @@ export function StudioPage() {
           }}
         >
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div className="flex items-center gap-3">
-              <div className={`h-11 w-11 rounded-xl bg-gradient-to-br ${selectedTrack.coverGradient}`} />
+            <button
+              type="button"
+              onClick={() =>
+                currentTrack?.id === selectedTrack.id
+                  ? togglePlayPause()
+                  : playTrack(selectedTrack)
+              }
+              title="Play this track in the global player"
+              className="group flex items-center gap-3 text-left focus:outline-none"
+            >
+              <div
+                className={`relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br ${selectedTrack.coverGradient}`}
+              >
+                {selectedTrack.artworkUrl && (
+                  <img
+                    src={selectedTrack.artworkUrl}
+                    alt={selectedTrack.title}
+                    className="h-full w-full object-cover"
+                  />
+                )}
+                <span className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 group-hover:opacity-100 transition text-white">
+                  {currentTrack?.id === selectedTrack.id && globalIsPlaying ? (
+                    <Pause className="h-4 w-4 fill-current" />
+                  ) : (
+                    <Play className="h-4 w-4 fill-current ml-0.5" />
+                  )}
+                </span>
+              </div>
               <div>
-                <p className="text-sm font-bold">{selectedTrack.title}</p>
+                <p className="text-sm font-bold group-hover:text-white transition">
+                  {selectedTrack.title}
+                </p>
                 <p className="text-xs text-[#8EB2BE]">
                   {selectedTrack.artist} · {selectedTrack.bpm} BPM · Key {selectedTrack.musicalKey} ·{' '}
                   {formatTime(previewTime)} / {formatTime(selectedTrack.duration)}
                 </p>
               </div>
-            </div>
+            </button>
             <button
               type="button"
               onClick={runAiSeparation}

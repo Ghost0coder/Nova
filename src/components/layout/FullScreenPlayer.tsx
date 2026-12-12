@@ -21,7 +21,7 @@ import { formatTime, generatePeaks } from '../../utils/formatTime';
 
 export function FullScreenPlayer() {
   const {
-    tracks,
+    activeQueue,
     currentTrack,
     isPlaying,
     currentTime,
@@ -545,7 +545,7 @@ export function FullScreenPlayer() {
         <div className="nova-surface-elevated absolute right-4 sm:right-8 top-16 sm:top-20 bottom-24 z-30 flex w-[calc(100%-2rem)] max-w-sm flex-col rounded-3xl border border-white/15 p-5 shadow-2xl">
           <div className="flex items-center justify-between border-b border-[#5B91A3]/20 pb-3">
             <span className="text-xs font-bold uppercase tracking-widest text-[#5B91A3]">
-              Up Next Queue ({tracks.length})
+              Up Next Queue ({activeQueue.length})
             </span>
             <button
               type="button"
@@ -557,13 +557,13 @@ export function FullScreenPlayer() {
             </button>
           </div>
           <div className="mt-3 flex-1 space-y-1.5 overflow-y-auto pr-1">
-            {tracks.map((track) => {
+            {activeQueue.map((track) => {
               const isCurrent = track.id === currentTrack.id;
               return (
                 <button
                   key={track.id}
                   type="button"
-                  onClick={() => playTrack(track)}
+                  onClick={() => playTrack(track, activeQueue)}
                   className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left transition ${
                     isCurrent
                       ? 'border border-[#5B91A3]/50 bg-[#304B63]/45'

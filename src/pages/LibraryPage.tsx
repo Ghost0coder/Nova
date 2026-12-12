@@ -33,7 +33,10 @@ export function LibraryPage() {
     selectedMood,
     setSelectedMood,
     setActivePage,
+    currentTrack,
+    isPlaying,
     playTrack,
+    togglePlayPause,
     createPlaylist,
     addTrackToPlaylist,
     removeTrackFromPlaylist,
@@ -295,7 +298,7 @@ export function LibraryPage() {
             {likedTracks[0] && (
               <button
                 type="button"
-                onClick={() => playTrack(likedTracks[0])}
+                onClick={() => playTrack(likedTracks[0], likedTracks)}
                 className="nova-accent-btn inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold"
               >
                 <Play className="h-4 w-4 fill-current" />
@@ -311,7 +314,13 @@ export function LibraryPage() {
           ) : (
             <div className="space-y-2">
               {likedTracks.map((track, idx) => (
-                <TrackRow key={track.id} track={track} index={idx} showStudioActions />
+                <TrackRow
+                  key={track.id}
+                  track={track}
+                  index={idx}
+                  queue={likedTracks}
+                  showStudioActions
+                />
               ))}
             </div>
           )}
@@ -414,7 +423,7 @@ export function LibraryPage() {
                 {playlistTracks[0] && (
                   <button
                     type="button"
-                    onClick={() => playTrack(playlistTracks[0])}
+                    onClick={() => playTrack(playlistTracks[0], playlistTracks)}
                     className="nova-accent-btn inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold"
                   >
                     <Play className="h-4 w-4 fill-current" />
@@ -457,6 +466,7 @@ export function LibraryPage() {
                       key={track.id}
                       track={track}
                       index={idx}
+                      queue={playlistTracks}
                       extraAction={
                         <button
                           type="button"
@@ -577,22 +587,40 @@ export function LibraryPage() {
                 <div className="space-y-2.5">
                   {completedDownloads.map((item) => {
                     const track = tracks.find((t) => t.id === item.trackId);
+                    const downloadedQueue = completedDownloads
+                      .map((d) => tracks.find((t) => t.id === d.trackId))
+                      .filter((t): t is NonNullable<typeof t> => Boolean(t));
+                    const isCurrent = Boolean(track && currentTrack?.id === track.id);
                     return (
                       <div
                         key={item.id}
-                        className="nova-surface nova-interactive-card flex items-center justify-between gap-3 rounded-2xl border p-3.5"
+                        className={`nova-surface flex items-center justify-between gap-3 rounded-2xl border p-3.5 transition ${
+                          isCurrent ? 'nova-active-card nova-surface-elevated' : 'nova-interactive-card'
+                        }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <button
                             type="button"
                             disabled={!track}
-                            onClick={() => track && playTrack(track)}
+                            onClick={() =>
+                              track &&
+                              (isCurrent ? togglePlayPause() : playTrack(track, downloadedQueue))
+                            }
+                            aria-label={track ? `Play ${track.title}` : item.title}
                             className="nova-accent-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-xl disabled:opacity-40"
                           >
-                            <Play className="h-4 w-4 fill-current ml-0.5" />
+                            {isCurrent && isPlaying ? (
+                              <Pause className="h-4 w-4 fill-current" />
+                            ) : (
+                              <Play className="h-4 w-4 fill-current ml-0.5" />
+                            )}
                           </button>
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-[#CDE8DF]">
+                            <p
+                              className={`truncate text-sm font-semibold ${
+                                isCurrent ? 'nova-accent-text' : 'text-[#CDE8DF]'
+                              }`}
+                            >
                               {item.title}
                             </p>
                             <p className="truncate text-xs text-[#8EB2BE]">
@@ -645,9 +673,13 @@ export function LibraryPage() {
                     </p>
                     {uploadedTracks.map((track) => (
                       <div key={track.id} className="flex items-center justify-between gap-2 text-xs">
-                        <span className="truncate font-semibold text-[#CDE8DF]">
+                        <button
+                          type="button"
+                          onClick={() => playTrack(track, uploadedTracks)}
+                          className="truncate text-left font-semibold text-[#CDE8DF] hover:underline"
+                        >
                           {track.title} ({track.fileFormat || 'AUDIO'})
-                        </span>
+                        </button>
                         <button
                           type="button"
                           onClick={() => setDownloadModalTrack(track)}
@@ -670,15 +702,19 @@ export function LibraryPage() {
                       key={track.id}
                       className="flex items-center justify-between gap-3 rounded-xl bg-black/25 px-3 py-2"
                     >
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-[#CDE8DF]">
+                      <button
+                        type="button"
+                        onClick={() => playTrack(track)}
+                        className="min-w-0 flex-1 text-left focus:outline-none group"
+                      >
+                        <p className="truncate text-xs font-semibold text-[#CDE8DF] group-hover:underline">
                           {track.title}
                         </p>
                         <p className="text-[11px] text-[#8EB2BE]">
                           {track.artist} · {track.fileFormat || 'WAV'} ·{' '}
                           {formatBytes(track.fileSizeBytes)}
                         </p>
-                      </div>
+                      </button>
                       <button
                         type="button"
                         onClick={() => setDownloadModalTrack(track)}

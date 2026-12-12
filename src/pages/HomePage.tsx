@@ -7,6 +7,7 @@ import {
   History,
   ListMusic,
   Music,
+  Pause,
   Play,
   Upload,
 } from 'lucide-react';
@@ -28,7 +29,10 @@ export function HomePage() {
     selectedMood,
     setSelectedMood,
     activeMoodTheme,
+    currentTrack,
+    isPlaying,
     playTrack,
+    togglePlayPause,
     openLibrarySection,
     uploadAudioFiles,
   } = useTuneWave();
@@ -325,7 +329,13 @@ export function HomePage() {
           </div>
           <div className="space-y-2.5">
             {trendingTracks.map((track, idx) => (
-              <TrackRow key={track.id} track={track} index={idx} showStudioActions />
+              <TrackRow
+                key={track.id}
+                track={track}
+                index={idx}
+                queue={trendingTracks}
+                showStudioActions
+              />
             ))}
           </div>
         </section>
@@ -345,35 +355,61 @@ export function HomePage() {
             </button>
           </div>
           <div className="space-y-2.5">
-            {recentTracks.map((track) => (
-              <button
-                key={track.id}
-                type="button"
-                onClick={() => playTrack(track)}
-                className="nova-surface nova-interactive-card flex w-full items-center gap-3 rounded-2xl border p-3 text-left"
-              >
-                <div
-                  className={`relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br ${track.coverGradient} text-white`}
+            {recentTracks.map((track) => {
+              const isCurrent = currentTrack?.id === track.id;
+              return (
+                <button
+                  key={track.id}
+                  type="button"
+                  onClick={() =>
+                    isCurrent ? togglePlayPause() : playTrack(track, recentTracks)
+                  }
+                  className={`nova-surface flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition ${
+                    isCurrent ? 'nova-active-card nova-surface-elevated' : 'nova-interactive-card'
+                  }`}
                 >
-                  {track.artworkUrl ? (
-                    <img
-                      src={track.artworkUrl}
-                      alt={track.title}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <Play className="h-4 w-4 fill-current ml-0.5" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-[#CDE8DF]">{track.title}</p>
-                  <p className="truncate text-xs text-[#8EB2BE]">{track.artist}</p>
-                </div>
-                <span className="font-mono text-xs text-[#8EB2BE]">
-                  {formatTime(track.duration)}
-                </span>
-              </button>
-            ))}
+                  <div
+                    className={`group relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br ${track.coverGradient} text-white`}
+                  >
+                    {track.artworkUrl && (
+                      <img
+                        src={track.artworkUrl}
+                        alt={track.title}
+                        className="h-full w-full object-cover"
+                      />
+                    )}
+                    <span
+                      className={`absolute inset-0 flex items-center justify-center transition ${
+                        track.artworkUrl
+                          ? isCurrent
+                            ? 'bg-black/45 opacity-100'
+                            : 'bg-black/45 opacity-0 group-hover:opacity-100'
+                          : 'opacity-100'
+                      }`}
+                    >
+                      {isCurrent && isPlaying ? (
+                        <Pause className="h-4 w-4 fill-current" />
+                      ) : (
+                        <Play className="h-4 w-4 fill-current ml-0.5" />
+                      )}
+                    </span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={`truncate text-sm font-semibold ${
+                        isCurrent ? 'nova-accent-text' : 'text-[#CDE8DF]'
+                      }`}
+                    >
+                      {track.title}
+                    </p>
+                    <p className="truncate text-xs text-[#8EB2BE]">{track.artist}</p>
+                  </div>
+                  <span className="font-mono text-xs text-[#8EB2BE]">
+                    {formatTime(track.duration)}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </section>
       </div>
@@ -396,7 +432,10 @@ export function HomePage() {
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {albums.map((album) => {
-            const firstTrack = tracks.find((t) => t.id === album.trackIds[0]);
+            const albumTracks = album.trackIds
+              .map((id) => tracks.find((t) => t.id === id))
+              .filter((t): t is NonNullable<typeof t> => Boolean(t));
+            const firstTrack = albumTracks[0];
             return (
               <div
                 key={album.id}
@@ -411,7 +450,7 @@ export function HomePage() {
                   {firstTrack && (
                     <button
                       type="button"
-                      onClick={() => playTrack(firstTrack)}
+                      onClick={() => playTrack(firstTrack, albumTracks)}
                       className="flex h-10 w-10 items-center justify-center rounded-full bg-[#141C2B]/85 text-[#CDE8DF] shadow-lg transition group-hover:scale-110"
                       aria-label={`Play ${album.title}`}
                     >
@@ -447,7 +486,10 @@ export function HomePage() {
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {playlists.map((pl) => {
-            const firstTrack = tracks.find((t) => t.id === pl.trackIds[0]);
+            const plTracks = pl.trackIds
+              .map((id) => tracks.find((t) => t.id === id))
+              .filter((t): t is NonNullable<typeof t> => Boolean(t));
+            const firstTrack = plTracks[0];
             return (
               <div
                 key={pl.id}
@@ -464,7 +506,7 @@ export function HomePage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => (firstTrack ? playTrack(firstTrack) : openLibrarySection('playlists'))}
+                  onClick={() => (firstTrack ? playTrack(firstTrack, plTracks) : openLibrarySection('playlists'))}
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl nova-accent-tint border transition hover:scale-105"
                   aria-label={`Open ${pl.name}`}
                 >

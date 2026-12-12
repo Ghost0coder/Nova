@@ -22,7 +22,15 @@ import { getOrCreateTrackAudioUrl } from '../utils/synthAudio';
 const TIMELINE_MAX_SEC = 40;
 
 export function MixingPage() {
-  const { tracks, mixTracks, setMixTracks, uploadAudioFiles, addNotification } = useTuneWave();
+  const {
+    tracks,
+    mixTracks,
+    setMixTracks,
+    uploadAudioFiles,
+    addNotification,
+    pausePlayback,
+    isPlaying: globalIsPlaying,
+  } = useTuneWave();
 
   const [isPlayingMix, setIsPlayingMix] = useState(false);
   const [playheadSec, setPlayheadSec] = useState(0);
@@ -61,6 +69,12 @@ export function MixingPage() {
   };
 
   useEffect(() => {
+    if (globalIsPlaying && isPlayingMix) {
+      stopMixEngine();
+    }
+  }, [globalIsPlaying, isPlayingMix]);
+
+  useEffect(() => {
     return () => {
       stopMixEngine();
       if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
@@ -84,6 +98,7 @@ export function MixingPage() {
   }, [mixTracks, masterVolume, hasSolo]);
 
   const startMixPlayback = async (fromSec = playheadSec) => {
+    pausePlayback();
     stopMixEngine();
     if (mixTracks.length === 0) return;
 

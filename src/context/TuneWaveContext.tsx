@@ -97,6 +97,7 @@ interface TuneWaveContextValue {
 
   // Audio player
   currentTrack: Track | null;
+  activeQueue: Track[];
   isPlaying: boolean;
   currentTime: number;
   duration: number;
@@ -105,6 +106,7 @@ interface TuneWaveContextValue {
   shuffle: boolean;
   repeatMode: RepeatMode;
   playTrack: (track: Track, customQueue?: Track[]) => void;
+  pausePlayback: () => void;
   togglePlayPause: () => void;
   playNext: () => void;
   playPrevious: () => void;
@@ -195,9 +197,17 @@ export function TuneWaveProvider({ children }: { children: React.ReactNode }) {
     setRecentlyPlayedIds((prev) => [track.id, ...prev.filter((id) => id !== track.id)].slice(0, 12));
   }, []);
 
+  const handlePlaybackError = useCallback(
+    (track: Track, reason: string) => {
+      addNotification('Audio Playback Issue', `${track.title}: ${reason}`, 'system');
+    },
+    [addNotification]
+  );
+
   const player = useAudioPlayer({
     queue: tracks,
     onTrackPlayed: recordTrackPlay,
+    onPlaybackError: handlePlaybackError,
   });
 
   // Simulate active download progress ticks cleanly
@@ -470,6 +480,7 @@ export function TuneWaveProvider({ children }: { children: React.ReactNode }) {
     profile,
     updateProfile,
     currentTrack: player.currentTrack,
+    activeQueue: player.activeQueue,
     isPlaying: player.isPlaying,
     currentTime: player.currentTime,
     duration: player.duration,
@@ -478,6 +489,7 @@ export function TuneWaveProvider({ children }: { children: React.ReactNode }) {
     shuffle: player.shuffle,
     repeatMode: player.repeatMode,
     playTrack: player.playTrack,
+    pausePlayback: player.pausePlayback,
     togglePlayPause: player.togglePlayPause,
     playNext: player.playNext,
     playPrevious: player.playPrevious,

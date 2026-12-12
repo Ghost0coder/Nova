@@ -81,11 +81,16 @@ export function TrackRow({ track, index, queue, showStudioActions = false, extra
           </span>
         </button>
 
-        <div className="min-w-0 flex-1">
+        <button
+          type="button"
+          onClick={handlePlay}
+          className="min-w-0 flex-1 text-left focus:outline-none cursor-pointer"
+          aria-label={isCurrent && isPlaying ? `Pause ${track.title}` : `Play ${track.title}`}
+        >
           <div className="flex items-center gap-2">
             <p
-              className={`truncate text-sm font-semibold ${
-                isCurrent ? 'nova-accent-text' : 'text-[#CDE8DF]'
+              className={`truncate text-sm font-semibold transition ${
+                isCurrent ? 'nova-accent-text' : 'text-[#CDE8DF] group-hover:text-white'
               }`}
             >
               {track.title}
@@ -99,17 +104,22 @@ export function TrackRow({ track, index, queue, showStudioActions = false, extra
           <p className="truncate text-xs text-[#466177] dark:text-[#8EB2BE]">
             {track.artist} · {track.album}
           </p>
-        </div>
+        </button>
       </div>
 
-      <div className="hidden md:flex items-center gap-2">
+      <button
+        type="button"
+        onClick={handlePlay}
+        className="hidden md:flex items-center gap-2 cursor-pointer focus:outline-none"
+        aria-label={`Play ${track.title}`}
+      >
         <span className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1 text-[11px] font-medium text-[#8EB2BE]">
           {track.genre}
         </span>
         <span className="font-mono text-[11px] text-[#466177] dark:text-[#8EB2BE]">
           {track.bpm} BPM
         </span>
-      </div>
+      </button>
 
       <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
         {showStudioActions && (
