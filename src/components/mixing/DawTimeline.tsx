@@ -13,7 +13,7 @@ import {
 import { DawClip, DawTrack } from '../../types/daw';
 import { formatTime } from '../../utils/formatTime';
 
-const LANE_HEIGHT = 86;
+const LANE_HEIGHT = 92;
 
 interface DawTimelineProps {
   tracks: DawTrack[];
@@ -449,21 +449,26 @@ export function DawTimeline({
 
                       {trackClips.map((clip) => {
                         const leftPx = clip.startSec * pxPerSec;
-                        const widthPx = Math.max(34, clip.durationSec * pxPerSec);
+                        const widthPx = Math.max(40, clip.durationSec * pxPerSec);
                         const isSelected = selectedClipId === clip.id;
+                        const isDraggingThis = dragState?.clipId === clip.id;
                         const cubeColor = track.color || clip.color;
+                        const glowEdgeColor = isSelected
+                          ? `color-mix(in srgb, ${cubeColor} 68%, #ffffff 32%)`
+                          : cubeColor;
                         const fadeInPct = Math.min(48, (clip.fadeInSec / clip.durationSec) * 100);
                         const fadeOutPct = Math.min(48, (clip.fadeOutSec / clip.durationSec) * 100);
 
                         return (
                           <div
                             key={clip.id}
+                            data-cuboid-clip="true"
                             style={{
                               left: `${leftPx}px`,
                               width: `${widthPx}px`,
                               filter: isSelected
-                                ? `drop-shadow(0 8px 12px rgba(0,0,0,0.82)) drop-shadow(0 0 14px ${cubeColor}CC)`
-                                : `drop-shadow(0 5px 7px rgba(0,0,0,0.68)) drop-shadow(0 0 6px ${cubeColor}48)`,
+                                ? `drop-shadow(0 10px 14px rgba(0,0,0,0.85)) drop-shadow(0 0 18px ${cubeColor})`
+                                : `drop-shadow(0 7px 10px rgba(0,0,0,0.72)) drop-shadow(0 0 7px ${cubeColor}44)`,
                             }}
                             onPointerDown={(e) => {
                               e.stopPropagation();
@@ -487,61 +492,68 @@ export function DawTimeline({
                                 lastAppliedStartSec: targetClip.startSec,
                               });
                             }}
-                            className="group absolute top-1 bottom-1 cursor-grab active:cursor-grabbing select-none"
+                            className={`group absolute top-1 bottom-1 cursor-grab active:cursor-grabbing select-none ${
+                              isDraggingThis
+                                ? ''
+                                : 'transition-[transform,filter] duration-200 ease-out hover:-translate-y-[3px]'
+                            }`}
                           >
-                            {/* 3D Cube Top Face (extruded upward/right + lit neon bevel) */}
+                            {/* 3D Cuboid Top Face (11px overhead-lit extruded surface) */}
                             <div
                               aria-hidden="true"
-                              className="pointer-events-none absolute top-0 left-0 right-0 h-[8px]"
+                              data-cuboid-face="top"
+                              className="pointer-events-none absolute top-0 left-0 right-0 h-[11px]"
                               style={{
                                 clipPath:
-                                  'polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%)',
-                                backgroundColor: isSelected ? '#FFFFFF' : cubeColor,
-                                opacity: isSelected ? 0.95 : 0.78,
+                                  'polygon(12px 0%, 100% 0%, calc(100% - 12px) 100%, 0% 100%)',
+                                backgroundColor: glowEdgeColor,
+                                opacity: isSelected ? 0.98 : 0.82,
                               }}
                             >
                               <div
                                 className="h-full w-full"
                                 style={{
                                   clipPath:
-                                    'polygon(8.5px 1px, calc(100% - 2px) 1px, calc(100% - 8.5px) 7px, 2px 7px)',
-                                  background: `linear-gradient(180deg, color-mix(in srgb, ${cubeColor} 65%, #ffffff 30%) 0%, color-mix(in srgb, ${cubeColor} 45%, #161B26) 100%)`,
+                                    'polygon(12.5px 1.25px, calc(100% - 2.5px) 1.25px, calc(100% - 12.5px) 9.75px, 2.5px 9.75px)',
+                                  background: `linear-gradient(175deg, color-mix(in srgb, ${cubeColor} 68%, #ffffff 30%) 0%, color-mix(in srgb, ${cubeColor} 42%, #182030) 100%)`,
                                 }}
                               />
                             </div>
 
-                            {/* 3D Cube Right Side Face (extruded depth + shaded neon bevel) */}
+                            {/* 3D Cuboid Right Side Face (12px dimensional shaded side) */}
                             <div
                               aria-hidden="true"
-                              className="pointer-events-none absolute top-0 right-0 bottom-0 w-[8px]"
+                              data-cuboid-face="side"
+                              className="pointer-events-none absolute top-0 right-0 bottom-0 w-[12px]"
                               style={{
                                 clipPath:
-                                  'polygon(0% 8px, 100% 0%, 100% calc(100% - 8px), 0% 100%)',
-                                backgroundColor: isSelected ? '#FFFFFF' : cubeColor,
-                                opacity: isSelected ? 0.9 : 0.65,
+                                  'polygon(0% 11px, 100% 0%, 100% calc(100% - 11px), 0% 100%)',
+                                backgroundColor: glowEdgeColor,
+                                opacity: isSelected ? 0.94 : 0.7,
                               }}
                             >
                               <div
                                 className="h-full w-full"
                                 style={{
                                   clipPath:
-                                    'polygon(1px 8.5px, 7px 2px, 7px calc(100% - 8.5px), 1px calc(100% - 2px))',
-                                  background: `linear-gradient(180deg, color-mix(in srgb, ${cubeColor} 38%, #0E131D) 0%, color-mix(in srgb, ${cubeColor} 18%, #07090E) 100%)`,
+                                    'polygon(1.25px 11.5px, 10.75px 2.5px, 10.75px calc(100% - 11.5px), 1.25px calc(100% - 2.5px))',
+                                  background: `linear-gradient(160deg, color-mix(in srgb, ${cubeColor} 32%, #0E131E) 0%, color-mix(in srgb, ${cubeColor} 12%, #05070B) 100%)`,
                                 }}
                               />
                             </div>
 
-                            {/* 3D Cube Front Face (beveled border, glass depth & PCM waveform) */}
+                            {/* 3D Cuboid Front Face (beveled edges, title & waveform) */}
                             <div
-                              className="absolute top-[8px] left-0 right-[8px] bottom-0 flex flex-col overflow-hidden rounded-bl-[3px]"
+                              data-cuboid-face="front"
+                              className="absolute top-[11px] left-0 right-[12px] bottom-0 flex flex-col overflow-hidden rounded-bl-[3px]"
                               style={{
                                 border: isSelected
-                                  ? `1.5px solid #FFFFFF`
+                                  ? `2px solid ${glowEdgeColor}`
                                   : `1.5px solid ${cubeColor}`,
-                                background: `linear-gradient(172deg, color-mix(in srgb, ${cubeColor} 24%, #171D28) 0%, color-mix(in srgb, ${cubeColor} 12%, #0D1017) 100%)`,
+                                background: `linear-gradient(172deg, color-mix(in srgb, ${cubeColor} 26%, #171E2B) 0%, color-mix(in srgb, ${cubeColor} 11%, #0B0E15) 100%)`,
                                 boxShadow: isSelected
-                                  ? `inset 0 0 0 1px ${cubeColor}, inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -3px 8px rgba(0,0,0,0.6)`
-                                  : `inset 0 1px 0 rgba(255,255,255,0.3), inset 0 -3px 8px rgba(0,0,0,0.55)`,
+                                  ? `inset 0 1px 0 color-mix(in srgb, ${cubeColor} 50%, #ffffff 50%), inset 1px 0 0 rgba(255,255,255,0.22), inset 0 -4px 10px rgba(0,0,0,0.65), 0 0 18px -2px ${cubeColor}`
+                                  : `inset 0 1px 0 rgba(255,255,255,0.32), inset 1px 0 0 rgba(255,255,255,0.14), inset 0 -4px 10px rgba(0,0,0,0.6)`,
                               }}
                             >
                               {/* Visual Fade-In & Fade-Out Triangles */}
@@ -569,8 +581,8 @@ export function DawTimeline({
                               {/* Header Strip inside Front Face */}
                               <div
                                 style={{
-                                  background: `linear-gradient(90deg, color-mix(in srgb, ${cubeColor} 38%, rgba(12,16,24,0.85)), color-mix(in srgb, ${cubeColor} 20%, rgba(12,16,24,0.7)))`,
-                                  borderBottom: `1px solid ${cubeColor}44`,
+                                  background: `linear-gradient(90deg, color-mix(in srgb, ${cubeColor} 42%, rgba(12,16,24,0.88)), color-mix(in srgb, ${cubeColor} 22%, rgba(12,16,24,0.72)))`,
+                                  borderBottom: `1px solid ${cubeColor}4D`,
                                 }}
                                 className="relative z-10 flex items-center justify-between gap-1 px-2 py-0.5 text-[10px]"
                               >
@@ -625,9 +637,9 @@ export function DawTimeline({
                                     className="flex-1 rounded-[1px]"
                                     style={{
                                       height: `${Math.max(14, Math.round(amp * Math.min(1.25, clip.volume) * 96))}%`,
-                                      backgroundColor: cubeColor,
-                                      boxShadow: isSelected ? `0 0 6px ${cubeColor}88` : 'none',
-                                      opacity: 0.92,
+                                      backgroundColor: isSelected ? glowEdgeColor : cubeColor,
+                                      boxShadow: isSelected ? `0 0 8px ${cubeColor}` : 'none',
+                                      opacity: 0.95,
                                     }}
                                   />
                                 ))}
@@ -653,10 +665,13 @@ export function DawTimeline({
                                 });
                               }}
                               title="Drag edge to trim clip start"
-                              className="absolute left-0 top-[8px] bottom-0 z-20 flex w-2 cursor-ew-resize items-center justify-center hover:bg-white/25"
+                              className="absolute left-0 top-[11px] bottom-0 z-20 flex w-2 cursor-ew-resize items-center justify-center hover:bg-white/25"
                             >
                               {isSelected && (
-                                <span className="h-3 w-1 rounded-sm bg-white shadow" />
+                                <span
+                                  className="h-3.5 w-1 rounded-sm shadow"
+                                  style={{ backgroundColor: glowEdgeColor }}
+                                />
                               )}
                             </div>
 
@@ -679,10 +694,13 @@ export function DawTimeline({
                                 });
                               }}
                               title="Drag edge to trim clip end"
-                              className="absolute right-[6px] top-[8px] bottom-0 z-20 flex w-2.5 cursor-ew-resize items-center justify-center hover:bg-white/25"
+                              className="absolute right-[10px] top-[11px] bottom-0 z-20 flex w-2.5 cursor-ew-resize items-center justify-center hover:bg-white/25"
                             >
                               {isSelected && (
-                                <span className="h-3 w-1 rounded-sm bg-white shadow" />
+                                <span
+                                  className="h-3.5 w-1 rounded-sm shadow"
+                                  style={{ backgroundColor: glowEdgeColor }}
+                                />
                               )}
                             </div>
                           </div>

@@ -16,7 +16,7 @@ import {
 } from '../utils/dawAudio';
 import { createId, formatTime, generatePeaks } from '../utils/formatTime';
 
-const TRACK_COLORS = ['#22D3EE', '#34D399', '#A855F7', '#FB923C', '#38BDF8', '#F472B6'];
+const TRACK_COLORS = ['#3B82F6', '#22C55E', '#A855F7', '#F97316', '#38BDF8', '#EC4899'];
 const MAX_TRACKS = 24;
 const DAW_STORAGE_KEY = 'nova_daw_saved_project_v1';
 
