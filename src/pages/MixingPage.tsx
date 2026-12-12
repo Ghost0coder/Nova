@@ -16,7 +16,7 @@ import {
 } from '../utils/dawAudio';
 import { createId, formatTime, generatePeaks } from '../utils/formatTime';
 
-const TRACK_COLORS = ['#5B9BD5', '#4EA87E', '#C87A53', '#9F7AEA', '#E58A17', '#38BDF8'];
+const TRACK_COLORS = ['#22D3EE', '#22C55E', '#A855F7', '#F97316', '#38BDF8', '#EC4899'];
 const MAX_TRACKS = 24;
 const DAW_STORAGE_KEY = 'nova_daw_saved_project_v1';
 
@@ -134,6 +134,7 @@ export function MixingPage() {
   const masterAnalyserRef = useRef<AnalyserNode | null>(null);
   const trackNodesRef = useRef<Map<string, ActiveTrackNodes>>(new Map());
   const bufferCacheRef = useRef<Map<string, AudioBuffer>>(new Map());
+  const [audioBuffers, setAudioBuffers] = useState<Record<string, AudioBuffer>>({});
   const decodeCtxRef = useRef<OfflineAudioContext | null>(null);
   const rafRef = useRef<number | null>(null);
   const startWallTimeRef = useRef(0);
@@ -198,9 +199,11 @@ export function MixingPage() {
           const buf = await decodeMediaBuffer(ctx, media, catalogTracks);
           if (!buf || cancelled) continue;
           bufferCacheRef.current.set(media.id, buf);
-          const realPeaks = extractRealWaveformPeaks(buf, 96);
+          const realPeaks = extractRealWaveformPeaks(buf, 240);
           const normGain = computeNormalizeGain(buf);
           if (cancelled) return;
+
+          setAudioBuffers((prev) => ({ ...prev, [media.id]: buf }));
 
           setMediaItems((prev) =>
             prev.map((m) =>
@@ -643,11 +646,19 @@ export function MixingPage() {
             const nextTrim = patch.trimStartSec ?? c.trimStartSec;
             const nextDur = patch.durationSec ?? c.durationSec;
             const media = mediaItems.find((m) => m.id === c.mediaId);
+            const movedTrack = patch.trackId
+              ? latestStateRef.current.tracks.find((t) => t.id === patch.trackId)
+              : null;
             const nextPeaks =
               media && (patch.trimStartSec !== undefined || patch.durationSec !== undefined)
                 ? slicePeaksForClip(media.peaks, nextTrim, nextDur, c.maxMediaDurationSec)
                 : c.peaks;
-            return { ...c, ...patch, peaks: nextPeaks };
+            return {
+              ...c,
+              ...patch,
+              ...(movedTrack ? { color: movedTrack.color } : {}),
+              peaks: nextPeaks,
+            };
           }
           // Carry Points: shift downstream clips on the same original track
           if (
@@ -931,6 +942,7 @@ export function MixingPage() {
           normalizeGain = computeNormalizeGain(buf);
           const recMediaId = createId('rec');
           bufferCacheRef.current.set(recMediaId, buf);
+          setAudioBuffers((prev) => ({ ...prev, [recMediaId]: buf }));
 
           const recItem: DawMediaItem = {
             id: recMediaId,
@@ -1218,6 +1230,8 @@ export function MixingPage() {
           <DawTimeline
             tracks={dawTracks}
             clips={clips}
+            mediaItems={mediaItems}
+            audioBuffers={audioBuffers}
             selectedClipId={selectedClipId}
             selectedTrackId={selectedTrackId}
             playheadSec={playheadSec}

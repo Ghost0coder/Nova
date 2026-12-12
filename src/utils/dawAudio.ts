@@ -5,7 +5,7 @@ import { getOrCreateTrackAudioUrl } from './synthAudio';
 /**
  * Extracts real normalized PCM amplitude peaks from a decoded Web Audio buffer.
  */
-export function extractRealWaveformPeaks(buffer: AudioBuffer, bars = 96): number[] {
+export function extractRealWaveformPeaks(buffer: AudioBuffer, bars = 240): number[] {
   const channelCount = buffer.numberOfChannels;
   if (channelCount === 0 || buffer.length === 0) {
     return Array.from({ length: bars }, () => 0.15);

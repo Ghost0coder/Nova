@@ -10,14 +10,24 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { DawClip, DawTrack } from '../../types/daw';
+import { DawClip, DawMediaItem, DawTrack } from '../../types/daw';
 import { formatTime } from '../../utils/formatTime';
+import { DawWaveformCanvas } from './DawWaveformCanvas';
 
 const LANE_HEIGHT = 86;
+
+function getTrackWavePalette(trackIdx: number, fallback: string): { primary: string; secondary: string } {
+  if (trackIdx === 0) return { primary: '#22D3EE', secondary: '#3B82F6' }; // Track 1: Cyan / Blue
+  if (trackIdx === 1) return { primary: '#22C55E', secondary: '#6EE7B7' }; // Track 2: Green
+  if (trackIdx === 2) return { primary: '#A855F7', secondary: '#FB923C' }; // Track 3: Purple / Orange
+  return { primary: fallback, secondary: fallback };
+}
 
 interface DawTimelineProps {
   tracks: DawTrack[];
   clips: DawClip[];
+  mediaItems: DawMediaItem[];
+  audioBuffers: Record<string, AudioBuffer>;
   selectedClipId: string | null;
   selectedTrackId: string | null;
   playheadSec: number;
@@ -61,6 +71,8 @@ interface ActiveDragState {
 export function DawTimeline({
   tracks,
   clips,
+  mediaItems,
+  audioBuffers,
   selectedClipId,
   selectedTrackId,
   playheadSec,
@@ -451,17 +463,31 @@ export function DawTimeline({
                         const leftPx = clip.startSec * pxPerSec;
                         const widthPx = Math.max(28, clip.durationSec * pxPerSec);
                         const isSelected = selectedClipId === clip.id;
+                        const palette = getTrackWavePalette(trackIdx, track.color || clip.color);
+                        const media = mediaItems.find((m) => m.id === clip.mediaId);
+                        const audioBuf = audioBuffers[clip.mediaId] ?? null;
                         const fadeInPct = Math.min(48, (clip.fadeInSec / clip.durationSec) * 100);
                         const fadeOutPct = Math.min(48, (clip.fadeOutSec / clip.durationSec) * 100);
+                        const playbackRatio =
+                          playheadSec >= clip.startSec &&
+                          playheadSec <= clip.startSec + clip.durationSec
+                            ? (playheadSec - clip.startSec) / Math.max(0.1, clip.durationSec)
+                            : null;
 
                         return (
                           <div
                             key={clip.id}
+                            data-waveform-clip="true"
                             style={{
                               left: `${leftPx}px`,
                               width: `${widthPx}px`,
-                              borderColor: isSelected ? '#F59E0B' : `${clip.color}AA`,
-                              backgroundColor: `${clip.color}2B`,
+                              borderColor: isSelected ? palette.primary : `${palette.primary}4D`,
+                              backgroundColor: isSelected
+                                ? 'rgba(13, 17, 25, 0.96)'
+                                : 'rgba(10, 13, 20, 0.88)',
+                              boxShadow: isSelected
+                                ? `0 0 14px -3px ${palette.primary}80`
+                                : 'none',
                             }}
                             onPointerDown={(e) => {
                               e.stopPropagation();
@@ -485,11 +511,106 @@ export function DawTimeline({
                                 lastAppliedStartSec: targetClip.startSec,
                               });
                             }}
-                            className={`group absolute top-1 bottom-1 flex flex-col overflow-hidden rounded border ${
-                              isSelected ? 'border-2 shadow-[0_0_12px_rgba(245,158,11,0.35)]' : ''
+                            className={`group absolute top-1 bottom-1 overflow-hidden rounded-[4px] border transition-[border-color,box-shadow] duration-150 ${
+                              isSelected ? 'border-[1.5px]' : ''
                             } cursor-grab active:cursor-grabbing`}
                           >
-                            {/* Left Trim/Resize Handle + White Corner Knob */}
+                            {/* Realistic High-Density DAW Audio Waveform */}
+                            <div className="absolute inset-0">
+                              <DawWaveformCanvas
+                                audioBuffer={audioBuf}
+                                fallbackPeaks={clip.peaks}
+                                trimStartSec={clip.trimStartSec}
+                                durationSec={clip.durationSec}
+                                clipVolume={clip.volume}
+                                trackVolume={track.volume}
+                                normalizeGain={media?.normalizeGain ?? 1.15}
+                                normalized={clip.normalize}
+                                fadeInSec={clip.fadeInSec}
+                                fadeOutSec={clip.fadeOutSec}
+                                widthPx={widthPx}
+                                heightPx={LANE_HEIGHT - 10}
+                                primaryColor={palette.primary}
+                                secondaryColor={palette.secondary}
+                                isSelected={isSelected}
+                                isMuted={track.muted}
+                                playbackProgressRatio={playbackRatio}
+                              />
+                            </div>
+
+                            {/* Subtle Fade Slope Envelopes */}
+                            {(fadeInPct > 0.5 || fadeOutPct > 0.5) && (
+                              <svg
+                                viewBox="0 0 100 100"
+                                preserveAspectRatio="none"
+                                className="pointer-events-none absolute inset-0 h-full w-full z-10"
+                              >
+                                {fadeInPct > 0.5 && (
+                                  <polygon
+                                    points={`0,0 ${fadeInPct},0 0,100`}
+                                    fill="rgba(0,0,0,0.42)"
+                                  />
+                                )}
+                                {fadeOutPct > 0.5 && (
+                                  <polygon
+                                    points={`${100 - fadeOutPct},0 100,0 100,100`}
+                                    fill="rgba(0,0,0,0.42)"
+                                  />
+                                )}
+                              </svg>
+                            )}
+
+                            {/* Compact Floating Clip Title & Quick Actions (leaves full lane height for waveform) */}
+                            <div className="pointer-events-none relative z-10 flex items-start justify-between gap-1 px-1.5 pt-1 text-[10px]">
+                              <span
+                                className="truncate rounded bg-[#0A0D13]/80 px-1.5 py-0.5 font-semibold text-[#E5E7EB] border border-white/10"
+                                style={{
+                                  borderColor: isSelected ? `${palette.primary}66` : undefined,
+                                }}
+                              >
+                                {clip.name}
+                              </span>
+                              <div className="pointer-events-auto flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition shrink-0">
+                                <button
+                                  type="button"
+                                  onPointerDown={(e) => e.stopPropagation()}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onSplitClip(clip.id);
+                                  }}
+                                  title="Split Clip at Playhead"
+                                  className="rounded bg-[#0A0D13]/85 p-0.5 text-white hover:text-[#F59E0B]"
+                                >
+                                  <Scissors className="h-2.5 w-2.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onPointerDown={(e) => e.stopPropagation()}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onDuplicateClip(clip.id);
+                                  }}
+                                  title="Duplicate Clip"
+                                  className="rounded bg-[#0A0D13]/85 p-0.5 text-white hover:text-[#F59E0B]"
+                                >
+                                  <Copy className="h-2.5 w-2.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onPointerDown={(e) => e.stopPropagation()}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onDeleteClip(clip.id);
+                                  }}
+                                  title="Delete Clip"
+                                  className="rounded bg-[#0A0D13]/85 p-0.5 text-rose-300 hover:bg-rose-500/40"
+                                >
+                                  <Trash2 className="h-2.5 w-2.5" />
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Left Trim/Resize Handle */}
                             <div
                               onPointerDown={(e) => {
                                 e.stopPropagation();
@@ -508,14 +629,17 @@ export function DawTimeline({
                                 });
                               }}
                               title="Drag edge to trim clip start"
-                              className="absolute left-0 top-0 bottom-0 z-20 flex w-2 cursor-ew-resize items-center justify-center hover:bg-white/25"
+                              className="absolute left-0 top-0 bottom-0 z-20 flex w-2 cursor-ew-resize items-center justify-center hover:bg-white/20"
                             >
                               {isSelected && (
-                                <span className="h-3 w-1 rounded-sm bg-white shadow" />
+                                <span
+                                  className="h-3.5 w-0.5 rounded-full"
+                                  style={{ backgroundColor: palette.primary }}
+                                />
                               )}
                             </div>
 
-                            {/* Right Trim/Resize Handle + White Corner Knob */}
+                            {/* Right Trim/Resize Handle */}
                             <div
                               onPointerDown={(e) => {
                                 e.stopPropagation();
@@ -534,96 +658,14 @@ export function DawTimeline({
                                 });
                               }}
                               title="Drag edge to trim clip end"
-                              className="absolute right-0 top-0 bottom-0 z-20 flex w-2 cursor-ew-resize items-center justify-center hover:bg-white/25"
+                              className="absolute right-0 top-0 bottom-0 z-20 flex w-2 cursor-ew-resize items-center justify-center hover:bg-white/20"
                             >
                               {isSelected && (
-                                <span className="h-3 w-1 rounded-sm bg-white shadow" />
-                              )}
-                            </div>
-
-                            {/* Visual Fade-In & Fade-Out Triangles */}
-                            {(fadeInPct > 0.5 || fadeOutPct > 0.5) && (
-                              <svg
-                                viewBox="0 0 100 100"
-                                preserveAspectRatio="none"
-                                className="pointer-events-none absolute inset-0 h-full w-full z-10"
-                              >
-                                {fadeInPct > 0.5 && (
-                                  <polygon
-                                    points={`0,0 ${fadeInPct},0 0,100`}
-                                    fill="rgba(0,0,0,0.45)"
-                                  />
-                                )}
-                                {fadeOutPct > 0.5 && (
-                                  <polygon
-                                    points={`${100 - fadeOutPct},0 100,0 100,100`}
-                                    fill="rgba(0,0,0,0.45)"
-                                  />
-                                )}
-                              </svg>
-                            )}
-
-                            {/* Colored Header Bar */}
-                            <div
-                              style={{ backgroundColor: `${clip.color}66` }}
-                              className="relative z-10 flex items-center justify-between gap-1 px-2 py-0.5 text-[10px]"
-                            >
-                              <span className="truncate font-semibold text-white">
-                                {clip.name}
-                              </span>
-                              <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition shrink-0">
-                                <button
-                                  type="button"
-                                  onPointerDown={(e) => e.stopPropagation()}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onSplitClip(clip.id);
-                                  }}
-                                  title="Split Clip at Playhead"
-                                  className="rounded bg-black/50 p-0.5 text-white hover:text-[#F59E0B]"
-                                >
-                                  <Scissors className="h-2.5 w-2.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onPointerDown={(e) => e.stopPropagation()}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onDuplicateClip(clip.id);
-                                  }}
-                                  title="Duplicate Clip"
-                                  className="rounded bg-black/50 p-0.5 text-white hover:text-[#F59E0B]"
-                                >
-                                  <Copy className="h-2.5 w-2.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onPointerDown={(e) => e.stopPropagation()}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onDeleteClip(clip.id);
-                                  }}
-                                  title="Delete Clip"
-                                  className="rounded bg-black/50 p-0.5 text-rose-300 hover:bg-rose-500/40"
-                                >
-                                  <Trash2 className="h-2.5 w-2.5" />
-                                </button>
-                              </div>
-                            </div>
-
-                            {/* Real Decoded PCM Centered Waveform Bars */}
-                            <div className="relative z-10 flex flex-1 items-center gap-[1px] px-1 py-1">
-                              {clip.peaks.map((amp, i) => (
-                                <div
-                                  key={i}
-                                  className="flex-1 rounded-[1px]"
-                                  style={{
-                                    height: `${Math.max(14, Math.round(amp * Math.min(1.25, clip.volume) * 96))}%`,
-                                    backgroundColor: clip.color,
-                                    opacity: 0.9,
-                                  }}
+                                <span
+                                  className="h-3.5 w-0.5 rounded-full"
+                                  style={{ backgroundColor: palette.primary }}
                                 />
-                              ))}
+                              )}
                             </div>
                           </div>
                         );

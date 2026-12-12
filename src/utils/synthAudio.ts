@@ -87,15 +87,26 @@ export function getOrCreateTrackAudioUrl(track: Track): string {
       }
     }
 
-    // Gentle rhythmic pulse + bass root
+    // Gentle rhythmic pulse, bass root & natural phrase/section dynamics for authentic audio waveforms
     const bassFreq = (preset.baseFreq / 2) * Math.pow(2, rootSemis / 12);
     const bass = Math.sin(2 * Math.PI * bassFreq * t) * Math.exp(-beatPos * 3.5) * 0.35;
+
+    const sectionPhase = (t / renderSeconds);
+    const sectionDynamics =
+      0.42 +
+      0.38 * Math.sin(Math.PI * sectionPhase) +
+      0.24 * Math.sin(2 * Math.PI * sectionPhase * 2.5 + preset.baseFreq * 0.03) +
+      0.16 * Math.exp(-((t % (beatDuration * 2)) * 5.5));
 
     // Fade in/out edges cleanly
     const fadeIn = Math.min(1, t / 0.4);
     const fadeOut = Math.min(1, (renderSeconds - t) / 0.6);
 
-    samples[i] = ((sum / preset.chordOffsets.length) * envelope * 0.45 + bass) * fadeIn * fadeOut;
+    samples[i] =
+      ((sum / preset.chordOffsets.length) * envelope * 0.45 + bass) *
+      Math.max(0.18, Math.min(1.15, sectionDynamics)) *
+      fadeIn *
+      fadeOut;
   }
 
   const blob = encodeWav(samples, sampleRate);
