@@ -39,8 +39,8 @@ export function TrackRow({ track, index, showStudioActions = false, extraAction 
     <div
       className={`group flex items-center justify-between gap-3 rounded-2xl border px-3 py-2.5 transition-all ${
         isCurrent
-          ? 'nova-active-card bg-[#1E2B42]'
-          : 'nova-interactive-card bg-[#1A2437]/80 hover:bg-[#1E2A40]'
+          ? 'nova-active-card nova-surface-elevated'
+          : 'nova-interactive-card nova-surface hover:brightness-110'
       }`}
     >
       <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -85,7 +85,7 @@ export function TrackRow({ track, index, showStudioActions = false, extraAction 
       </div>
 
       <div className="hidden md:flex items-center gap-2">
-        <span className="rounded-lg bg-[#E3EFEA] dark:bg-[#141C2B] px-2.5 py-1 text-[11px] font-medium text-[#304B63] dark:text-[#8EB2BE]">
+        <span className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1 text-[11px] font-medium text-[#8EB2BE]">
           {track.genre}
         </span>
         <span className="font-mono text-[11px] text-[#466177] dark:text-[#8EB2BE]">

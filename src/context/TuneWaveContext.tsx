@@ -140,6 +140,14 @@ export function TuneWaveProvider({ children }: { children: React.ReactNode }) {
     root.style.setProperty('--nova-accent', activeMoodTheme.primary);
     root.style.setProperty('--nova-accent-secondary', activeMoodTheme.secondary);
     root.style.setProperty('--nova-accent-glow', activeMoodTheme.glow);
+    root.style.setProperty('--nova-bg-base', activeMoodTheme.bgBase);
+    root.style.setProperty('--nova-bg-mid', activeMoodTheme.bgMid);
+    root.style.setProperty('--nova-bg-surface', activeMoodTheme.bgSurface);
+    root.style.setProperty('--nova-bg-surface-elevated', activeMoodTheme.bgSurfaceElevated);
+    root.style.setProperty('--nova-bg-chrome', activeMoodTheme.bgChrome);
+    root.style.setProperty('--nova-bg-glow-top', activeMoodTheme.bgGlowTop);
+    root.style.setProperty('--nova-bg-glow-bottom', activeMoodTheme.bgGlowBottom);
+    root.style.setProperty('--nova-bg-glow-center', activeMoodTheme.bgGlowCenter);
     localStorage.setItem('nova_selected_mood', selectedMood);
   }, [selectedMood, activeMoodTheme]);
 

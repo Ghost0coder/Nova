@@ -86,7 +86,7 @@ export function TopNav() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0A101C]/90 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b nova-chrome-top">
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
         {/* Left: Nova Logo with Neon Cyan Waveform Icon */}
         <button
@@ -142,7 +142,7 @@ export function TopNav() {
         <div className="flex items-center gap-2.5 sm:gap-3">
           {/* Compact Search Bar */}
           <div ref={searchRef} className="relative hidden md:block w-52 lg:w-64">
-            <div className="flex items-center rounded-full border border-white/10 bg-[#121B2E]/90 px-3.5 py-2 focus-within:border-[var(--nova-accent)] transition">
+            <div className="nova-surface flex items-center rounded-full border border-white/15 px-3.5 py-2 focus-within:border-[var(--nova-accent)] transition">
               <Search className="h-3.5 w-3.5 text-[#8EB2BE] shrink-0" />
               <input
                 type="text"
@@ -173,7 +173,7 @@ export function TopNav() {
             </div>
 
             {searchFocused && searchQuery.trim().length > 0 && (
-              <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-[#5B91A3]/25 bg-[#121A2B] p-2 shadow-2xl">
+              <div className="nova-surface-elevated absolute right-0 mt-2 w-72 rounded-2xl border border-white/15 p-2 shadow-2xl">
                 <div className="flex items-center justify-between px-2 py-1 text-[11px] font-semibold text-[#8EB2BE]">
                   <span>Quick Results</span>
                   <button
@@ -221,7 +221,7 @@ export function TopNav() {
             <button
               type="button"
               onClick={() => setNotifOpen((prev) => !prev)}
-              className="relative flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-[#121B2E] text-[#CDE8DF] hover:border-[var(--nova-accent)] transition"
+              className="nova-surface relative flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-[#CDE8DF] hover:border-[var(--nova-accent)] transition"
               aria-label="Notifications"
             >
               <Bell className="h-4 w-4" />
@@ -231,7 +231,7 @@ export function TopNav() {
             </button>
 
             {notifOpen && (
-              <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-[#5B91A3]/25 bg-[#121A2B] p-3 shadow-2xl">
+              <div className="nova-surface-elevated absolute right-0 mt-2 w-80 rounded-2xl border border-white/15 p-3 shadow-2xl">
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#CDE8DF]">
                     Studio Notifications
@@ -283,7 +283,7 @@ export function TopNav() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="flex lg:hidden h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-[#121B2E] text-[#CDE8DF]"
+            className="nova-surface flex lg:hidden h-9 w-9 items-center justify-center rounded-full border border-white/15 text-[#CDE8DF]"
             aria-label="Toggle navigation menu"
           >
             {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -293,8 +293,8 @@ export function TopNav() {
 
       {/* Mobile & Tablet Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-white/10 bg-[#0A101C] px-4 py-3 space-y-3">
-          <div className="flex items-center rounded-full border border-white/10 bg-[#121B2E] px-3.5 py-2">
+        <div className="nova-chrome-top lg:hidden border-t px-4 py-3 space-y-3">
+          <div className="nova-surface flex items-center rounded-full border border-white/15 px-3.5 py-2">
             <Search className="h-4 w-4 text-[#8EB2BE]" />
             <input
               type="text"

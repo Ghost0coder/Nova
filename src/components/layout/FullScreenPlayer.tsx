@@ -107,18 +107,21 @@ export function FullScreenPlayer() {
       role="dialog"
       aria-modal="true"
       aria-label="Nova Fullscreen Music Player"
-      className="fixed inset-0 z-[60] flex h-[100svh] w-screen flex-col justify-between overflow-hidden bg-[#141C2B] text-[#CDE8DF]"
+      className="nova-app-shell fixed inset-0 z-[60] flex h-[100svh] w-screen flex-col justify-between overflow-hidden text-[#CDE8DF]"
     >
       {/* Subtle Nova Studio Ambient Glow */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -left-24 -top-24 h-80 w-80 rounded-full bg-[#304B63]/45 blur-[120px]" />
+        <div
+          className="absolute -left-24 -top-24 h-80 w-80 rounded-full blur-[120px] transition-colors duration-500"
+          style={{ backgroundColor: 'var(--nova-bg-glow-bottom)' }}
+        />
         <div
           className="absolute right-0 top-1/3 h-80 w-80 rounded-full blur-[130px] transition-colors duration-500"
-          style={{ backgroundColor: 'var(--nova-accent-glow)' }}
+          style={{ backgroundColor: 'var(--nova-bg-glow-top)' }}
         />
         <div
           className="absolute bottom-12 left-1/3 h-72 w-72 rounded-full blur-[130px] opacity-55 transition-colors duration-500"
-          style={{ backgroundColor: 'var(--nova-accent-glow)' }}
+          style={{ backgroundColor: 'var(--nova-bg-glow-center)' }}
         />
       </div>
 
@@ -128,11 +131,14 @@ export function FullScreenPlayer() {
           <div
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl p-[1px] transition-all duration-300"
             style={{
-              background: 'linear-gradient(135deg, #304B63, var(--nova-accent), var(--nova-accent-secondary))',
+              background: 'linear-gradient(135deg, var(--nova-bg-mid), var(--nova-accent), var(--nova-accent-secondary))',
               boxShadow: '0 0 20px -5px var(--nova-accent-glow)',
             }}
           >
-            <div className="flex h-full w-full items-center justify-center rounded-[11px] bg-[#141C2B]">
+            <div
+              className="flex h-full w-full items-center justify-center rounded-[11px]"
+              style={{ backgroundColor: 'var(--nova-bg-base)' }}
+            >
               <svg
                 viewBox="0 0 24 24"
                 className="h-5 w-5 nova-accent-text"
@@ -169,7 +175,7 @@ export function FullScreenPlayer() {
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold transition ${
               activePanel === 'lyrics'
                 ? 'nova-accent-tint'
-                : 'border-[#5B91A3]/30 bg-[#1A2437]/85 text-[#8EB2BE] hover:text-[#CDE8DF]'
+                : 'nova-surface-elevated border-white/15 text-[#8EB2BE] hover:text-[#CDE8DF]'
             }`}
           >
             <FileText className="h-4 w-4" />
@@ -179,7 +185,7 @@ export function FullScreenPlayer() {
           <button
             type="button"
             onClick={() => setDownloadModalTrack(currentTrack)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#5B91A3]/30 bg-[#1A2437]/85 px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold text-[#CDE8DF] hover:bg-[#304B63]/50 transition"
+            className="nova-surface-elevated inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold text-[#CDE8DF] hover:bg-white/10 transition"
           >
             <Download className="h-4 w-4 nova-accent-icon" />
             <span className="hidden sm:inline">Download</span>
@@ -190,7 +196,7 @@ export function FullScreenPlayer() {
             onClick={() => setIsFullscreenPlayerOpen(false)}
             title="Close Fullscreen (Esc)"
             aria-label="Close fullscreen player"
-            className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-[#5B91A3]/30 bg-[#1A2437]/85 text-[#CDE8DF] hover:border-[#CDE8DF]/60 hover:bg-[#304B63]/55 transition"
+            className="nova-surface-elevated flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-white/15 text-[#CDE8DF] hover:border-white/35 hover:bg-white/10 transition"
           >
             <X className="h-4 w-4" />
           </button>
@@ -201,7 +207,7 @@ export function FullScreenPlayer() {
       <main className="relative z-10 mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col items-center justify-center gap-3 sm:gap-5 px-4 py-1">
         {/* Song Title & Artist Clearly Above Artwork */}
         <div className="text-center max-w-xl px-2 space-y-1 shrink-0">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#5B91A3]/25 bg-[#1A2437]/80 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-widest nova-accent-text">
+          <div className="nova-surface-elevated inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-widest nova-accent-text">
             <span>{currentTrack.genre}</span>
             <span>·</span>
             <span>{currentTrack.bpm} BPM</span>
@@ -345,7 +351,7 @@ export function FullScreenPlayer() {
             className={`flex h-10 w-10 items-center justify-center rounded-xl border border-transparent transition ${
               shuffle
                 ? 'nova-accent-tint'
-                : 'text-[#8EB2BE] hover:bg-[#1A2437] hover:text-[#CDE8DF]'
+                : 'text-[#8EB2BE] hover:bg-white/10 hover:text-[#CDE8DF]'
             }`}
           >
             <Shuffle className="h-4 w-4 sm:h-5 sm:w-5" />
@@ -392,7 +398,7 @@ export function FullScreenPlayer() {
             className={`flex h-10 w-10 items-center justify-center rounded-xl border border-transparent transition ${
               repeatMode !== 'off'
                 ? 'nova-accent-tint'
-                : 'text-[#8EB2BE] hover:bg-[#1A2437] hover:text-[#CDE8DF]'
+                : 'text-[#8EB2BE] hover:bg-white/10 hover:text-[#CDE8DF]'
             }`}
           >
             {repeatMode === 'one' ? (
@@ -410,7 +416,7 @@ export function FullScreenPlayer() {
             className={`flex h-10 w-10 items-center justify-center rounded-xl transition ${
               isFav
                 ? 'bg-rose-500/15 text-rose-400'
-                : 'text-[#8EB2BE] hover:bg-[#1A2437] hover:text-[#CDE8DF]'
+                : 'text-[#8EB2BE] hover:bg-white/10 hover:text-[#CDE8DF]'
             }`}
           >
             <Heart className={`h-4 w-4 sm:h-5 sm:w-5 ${isFav ? 'fill-current' : ''}`} />
@@ -419,7 +425,7 @@ export function FullScreenPlayer() {
       </main>
 
       {/* Bottom Control Bar: Time, Seek/Progress Bar, Duration, Volume, Queue */}
-      <footer className="relative z-20 w-full shrink-0 border-t border-[#5B91A3]/25 bg-[#0E1420]/90 backdrop-blur-2xl px-4 py-3 sm:px-8 sm:py-3.5">
+      <footer className="nova-chrome-bottom relative z-20 w-full shrink-0 border-t px-4 py-3 sm:px-8 sm:py-3.5">
         <div className="mx-auto flex max-w-[1440px] flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-6">
           {/* Seek Bar + Current Time + Total Duration */}
           <div className="flex flex-1 items-center gap-3">
@@ -485,7 +491,7 @@ export function FullScreenPlayer() {
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                 activePanel === 'queue'
                   ? 'nova-accent-tint'
-                  : 'border-[#5B91A3]/30 bg-[#1A2437] text-[#8EB2BE] hover:text-[#CDE8DF]'
+                  : 'nova-surface-elevated border-white/15 text-[#8EB2BE] hover:text-[#CDE8DF]'
               }`}
             >
               <ListMusic className="h-4 w-4" />
@@ -497,7 +503,7 @@ export function FullScreenPlayer() {
 
       {/* Floating Lyrics Overlay Panel (inside 100svh, no page scroll) */}
       {activePanel === 'lyrics' && (
-        <div className="absolute right-4 sm:right-8 top-16 sm:top-20 bottom-24 z-30 flex w-[calc(100%-2rem)] max-w-sm flex-col rounded-3xl border border-[#5B91A3]/35 bg-[#1A2437]/95 p-5 backdrop-blur-2xl shadow-2xl">
+        <div className="nova-surface-elevated absolute right-4 sm:right-8 top-16 sm:top-20 bottom-24 z-30 flex w-[calc(100%-2rem)] max-w-sm flex-col rounded-3xl border border-white/15 p-5 shadow-2xl">
           <div className="flex items-center justify-between border-b border-[#5B91A3]/20 pb-3">
             <span className="text-xs font-bold uppercase tracking-widest text-[#5B91A3]">
               Synchronized Lyrics
@@ -536,7 +542,7 @@ export function FullScreenPlayer() {
 
       {/* Floating Queue Overlay Panel (inside 100svh, no page scroll) */}
       {activePanel === 'queue' && (
-        <div className="absolute right-4 sm:right-8 top-16 sm:top-20 bottom-24 z-30 flex w-[calc(100%-2rem)] max-w-sm flex-col rounded-3xl border border-[#5B91A3]/35 bg-[#1A2437]/95 p-5 backdrop-blur-2xl shadow-2xl">
+        <div className="nova-surface-elevated absolute right-4 sm:right-8 top-16 sm:top-20 bottom-24 z-30 flex w-[calc(100%-2rem)] max-w-sm flex-col rounded-3xl border border-white/15 p-5 shadow-2xl">
           <div className="flex items-center justify-between border-b border-[#5B91A3]/20 pb-3">
             <span className="text-xs font-bold uppercase tracking-widest text-[#5B91A3]">
               Up Next Queue ({tracks.length})

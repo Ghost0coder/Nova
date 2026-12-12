@@ -36,7 +36,7 @@ function NovaShell() {
   };
 
   return (
-    <div className="min-h-screen bg-[#141C2B] text-[#CDE8DF]">
+    <div className="nova-app-shell">
       <TopNav />
       <main className="mx-auto max-w-[1440px] px-4 pt-6 pb-32 sm:px-6 sm:pt-8 md:pb-28">
         {renderPage()}

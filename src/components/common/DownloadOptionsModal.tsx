@@ -216,10 +216,16 @@ export function DownloadOptionsModal() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden rounded-3xl border border-[#5B91A3]/35 bg-[#141C2B] text-[#CDE8DF] shadow-[0_24px_80px_rgba(0,0,0,0.65)]"
+        className="nova-surface-elevated w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden rounded-3xl border border-white/15 text-[#CDE8DF] shadow-[0_24px_80px_rgba(0,0,0,0.65)]"
       >
         {/* Modal Header with Artwork + Track Info */}
-        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-[#5B91A3]/20 bg-gradient-to-r from-[#1A2437] via-[#22324A] to-[#304B63]/60 px-6 py-4">
+        <div
+          className="flex shrink-0 items-center justify-between gap-4 border-b border-white/10 px-6 py-4"
+          style={{
+            background:
+              'linear-gradient(120deg, var(--nova-bg-mid), color-mix(in srgb, var(--nova-accent) 18%, var(--nova-bg-base)))',
+          }}
+        >
           <div className="flex items-center gap-3.5 min-w-0">
             <div
               className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-gradient-to-br ${downloadModalTrack.coverGradient} shadow-glow`}
@@ -277,8 +283,8 @@ export function DownloadOptionsModal() {
                   key={opt.key}
                   className={`rounded-2xl border transition ${
                     isChecked
-                      ? 'nova-active-card bg-[#304B63]/35'
-                      : 'nova-interactive-card bg-[#1A2437]/80'
+                      ? 'nova-active-card nova-accent-tint'
+                      : 'nova-interactive-card nova-surface'
                   }`}
                 >
                   <button
@@ -290,14 +296,14 @@ export function DownloadOptionsModal() {
                       className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
                         isChecked
                           ? 'border-[#CDE8DF] text-[#141C2B]'
-                          : 'border-[#5B91A3]/40 bg-[#141C2B]'
+                          : 'border-white/25 bg-black/30'
                       }`}
                       style={isChecked ? { backgroundColor: 'var(--nova-accent)' } : undefined}
                     >
                       {isChecked && <Check className="h-3.5 w-3.5 stroke-[3]" />}
                     </span>
 
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#141C2B] text-[#5B91A3]">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-black/30 nova-accent-icon">
                       <Icon className="h-4 w-4" />
                     </div>
 
@@ -328,8 +334,8 @@ export function DownloadOptionsModal() {
 
                   {/* Specific Instrument Choices */}
                   {opt.key === 'specific_instrument' && isChecked && (
-                    <div className="border-t border-[#5B91A3]/20 px-4 py-3 bg-[#141C2B]/65 rounded-b-2xl space-y-2">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#5B91A3]">
+                    <div className="border-t border-white/10 px-4 py-3 bg-black/25 rounded-b-2xl space-y-2">
+                      <p className="text-[11px] font-bold uppercase tracking-wider nova-accent-text">
                         Select Instrument Stems
                       </p>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -343,16 +349,17 @@ export function DownloadOptionsModal() {
                               title={stem.description}
                               className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-semibold transition ${
                                 active
-                                  ? 'border-[#5B91A3] bg-[#5B91A3]/20 text-[#CDE8DF]'
-                                  : 'border-[#5B91A3]/20 bg-[#1A2437] text-[#8EB2BE] hover:border-[#5B91A3]/45'
+                                  ? 'nova-accent-tint'
+                                  : 'nova-surface-elevated border-white/15 text-[#8EB2BE] hover:border-white/30'
                               }`}
                             >
                               <span
                                 className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                                   active
-                                    ? 'border-[#CDE8DF] bg-[#5B91A3] text-[#141C2B]'
-                                    : 'border-[#5B91A3]/40'
+                                    ? 'border-white/60 text-[#0B111C]'
+                                    : 'border-white/30'
                                 }`}
+                                style={active ? { backgroundColor: 'var(--nova-accent)' } : undefined}
                               >
                                 {active && <Check className="h-3 w-3 stroke-[3]" />}
                               </span>
@@ -406,7 +413,7 @@ export function DownloadOptionsModal() {
         </div>
 
         {/* Footer Actions */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#5B91A3]/20 bg-[#1A2437] px-6 py-4">
+        <div className="nova-surface flex shrink-0 items-center justify-between gap-3 border-t border-white/10 px-6 py-4">
           <span className="text-xs text-[#8EB2BE]">
             {selected.length} {selected.length === 1 ? 'option' : 'options'} selected
           </span>

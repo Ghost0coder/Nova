@@ -123,7 +123,7 @@ export function LibraryPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-1.5 rounded-2xl border border-[#5B91A3]/20 bg-[#1A2437] p-1">
+        <div className="nova-surface flex flex-wrap gap-1.5 rounded-2xl border border-white/15 p-1">
           {sectionTabs.map(({ id, label, count, icon: Icon }) => {
             const active = librarySection === id;
             return (
@@ -134,14 +134,14 @@ export function LibraryPage() {
                 className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
                   active
                     ? 'nova-accent-pill font-bold'
-                    : 'text-[#8EB2BE] hover:text-[#CDE8DF] hover:bg-[#304B63]/25'
+                    : 'text-[#8EB2BE] hover:text-[#CDE8DF] hover:bg-white/5'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
                 <span>{label}</span>
                 <span
                   className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] ${
-                    active ? 'bg-[#141C2B]/40 text-[#CDE8DF]' : 'bg-[#141C2B] text-[#5B91A3]'
+                    active ? 'bg-black/35 text-[#CDE8DF]' : 'bg-black/30 nova-accent-text'
                   }`}
                 >
                   {count}
@@ -167,7 +167,7 @@ export function LibraryPage() {
                     className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                       active
                         ? 'nova-accent-pill font-bold'
-                        : 'border border-[#5B91A3]/20 bg-[#1A2437] text-[#8EB2BE] hover:border-[#5B91A3]'
+                        : 'nova-surface border border-white/15 text-[#8EB2BE] hover:border-[var(--nova-accent)]'
                     }`}
                   >
                     {genre}
@@ -176,7 +176,7 @@ export function LibraryPage() {
               })}
             </div>
 
-            <div className="flex items-center rounded-2xl border border-[#5B91A3]/25 bg-[#1A2437] px-3.5 py-2 sm:w-72">
+            <div className="nova-surface flex items-center rounded-2xl border border-white/15 px-3.5 py-2 sm:w-72">
               <Search className="h-4 w-4 text-[#5B91A3]" />
               <input
                 type="text"
@@ -198,7 +198,7 @@ export function LibraryPage() {
             </div>
 
             {filteredSongs.length === 0 ? (
-              <div className="rounded-2xl border border-[#5B91A3]/20 bg-[#1A2437] p-8 text-center">
+              <div className="nova-surface rounded-2xl border border-white/15 p-8 text-center">
                 <p className="text-sm font-semibold text-[#CDE8DF]">
                   No songs match your search or genre filter.
                 </p>
@@ -220,7 +220,14 @@ export function LibraryPage() {
       {/* SECTION B: LIKED SONGS */}
       {librarySection === 'liked' && (
         <section className="space-y-4">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-3xl border border-[#5B91A3]/25 bg-gradient-to-r from-[#141C2B] via-[#22364D] to-[#304B63] p-6">
+          <div
+            className="nova-surface flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-3xl border p-6"
+            style={{
+              borderColor: 'color-mix(in srgb, var(--nova-accent) 32%, transparent)',
+              background:
+                'linear-gradient(135deg, var(--nova-bg-mid), color-mix(in srgb, var(--nova-accent) 16%, var(--nova-bg-base)))',
+            }}
+          >
             <div className="flex items-center gap-4">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/20 text-rose-400 border border-rose-400/30">
                 <Heart className="h-7 w-7 fill-current" />
@@ -251,7 +258,7 @@ export function LibraryPage() {
           </div>
 
           {likedTracks.length === 0 ? (
-            <div className="rounded-2xl border border-[#5B91A3]/20 bg-[#1A2437] p-8 text-center text-sm text-[#8EB2BE]">
+            <div className="nova-surface rounded-2xl border border-white/15 p-8 text-center text-sm text-[#8EB2BE]">
               No liked songs yet. Tap the heart icon on any song or inside the music player!
             </div>
           ) : (
@@ -271,7 +278,7 @@ export function LibraryPage() {
           <div className="space-y-4">
             <form
               onSubmit={handleCreatePlaylist}
-              className="rounded-2xl border border-[#5B91A3]/25 bg-[#1A2437] p-4 space-y-3"
+              className="nova-surface rounded-2xl border border-white/15 p-4 space-y-3"
             >
               <h2 className="text-sm font-bold text-[#CDE8DF]">Create New Playlist</h2>
               <input
@@ -279,14 +286,14 @@ export function LibraryPage() {
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Playlist name (e.g. Late Night Mix)"
-                className="w-full rounded-xl border border-[#5B91A3]/25 bg-[#141C2B] px-3 py-2 text-xs text-[#CDE8DF] focus:border-[#5B91A3] focus:outline-none"
+                className="w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-xs text-[#CDE8DF] focus:border-[var(--nova-accent)] focus:outline-none"
               />
               <input
                 type="text"
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
                 placeholder="Short mood or session description"
-                className="w-full rounded-xl border border-[#5B91A3]/25 bg-[#141C2B] px-3 py-2 text-xs text-[#CDE8DF] focus:border-[#5B91A3] focus:outline-none"
+                className="w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-xs text-[#CDE8DF] focus:border-[var(--nova-accent)] focus:outline-none"
               />
               <button
                 type="submit"
@@ -306,8 +313,8 @@ export function LibraryPage() {
                     onClick={() => setSelectedPlaylistId(pl.id)}
                     className={`flex cursor-pointer items-center justify-between gap-3 rounded-2xl border p-3 transition ${
                       selected
-                        ? 'nova-active-card bg-[#1E2B42]'
-                        : 'nova-interactive-card bg-[#1A2437]'
+                        ? 'nova-active-card nova-surface-elevated'
+                        : 'nova-interactive-card nova-surface'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -339,7 +346,14 @@ export function LibraryPage() {
           {/* Open Selected Playlist */}
           {activePlaylist && (
             <div className="space-y-4">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-3xl border border-[#5B91A3]/25 bg-gradient-to-r from-[#141C2B] via-[#22364D] to-[#304B63] p-6 text-[#CDE8DF]">
+              <div
+                className="nova-surface flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-3xl border p-6 text-[#CDE8DF]"
+                style={{
+                  borderColor: 'color-mix(in srgb, var(--nova-accent) 32%, transparent)',
+                  background:
+                    'linear-gradient(135deg, var(--nova-bg-mid), color-mix(in srgb, var(--nova-accent) 16%, var(--nova-bg-base)))',
+                }}
+              >
                 <div className="flex items-center gap-4">
                   <div
                     className={`h-16 w-16 shrink-0 rounded-2xl bg-gradient-to-br ${activePlaylist.coverGradient} shadow-lg`}
@@ -363,11 +377,11 @@ export function LibraryPage() {
               </div>
 
               {/* Add Song to Playlist */}
-              <div className="flex flex-col sm:flex-row gap-2 rounded-2xl border border-[#5B91A3]/20 bg-[#1A2437] p-3">
+              <div className="nova-surface flex flex-col sm:flex-row gap-2 rounded-2xl border border-white/15 p-3">
                 <select
                   value={trackToAddId}
                   onChange={(e) => setTrackToAddId(e.target.value)}
-                  className="flex-1 rounded-xl border border-[#5B91A3]/25 bg-[#141C2B] px-3 py-2 text-xs text-[#CDE8DF] focus:outline-none"
+                  className="flex-1 rounded-xl border border-white/15 bg-black/35 px-3 py-2 text-xs text-[#CDE8DF] focus:outline-none"
                 >
                   {tracks.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -378,7 +392,7 @@ export function LibraryPage() {
                 <button
                   type="button"
                   onClick={() => trackToAddId && addTrackToPlaylist(activePlaylist.id, trackToAddId)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#304B63] px-4 py-2 text-xs font-semibold text-[#CDE8DF] hover:bg-[#5B91A3] hover:text-[#141C2B] transition"
+                  className="nova-accent-tint border inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition"
                 >
                   <Plus className="h-4 w-4" />
                   Add Song
@@ -386,7 +400,7 @@ export function LibraryPage() {
               </div>
 
               {playlistTracks.length === 0 ? (
-                <div className="rounded-2xl border border-[#5B91A3]/20 bg-[#1A2437] p-8 text-center text-xs text-[#8EB2BE]">
+                <div className="nova-surface rounded-2xl border border-white/15 p-8 text-center text-xs text-[#8EB2BE]">
                   This playlist has no songs yet. Add any track above!
                 </div>
               ) : (
@@ -419,8 +433,8 @@ export function LibraryPage() {
       {librarySection === 'downloads' && (
         <section className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 rounded-2xl border border-[#5B91A3]/25 bg-[#1A2437] px-4 py-2 text-xs">
-              <HardDrive className="h-4 w-4 text-[#5B91A3]" />
+            <div className="nova-surface flex items-center gap-2 rounded-2xl border border-white/15 px-4 py-2 text-xs">
+              <HardDrive className="h-4 w-4 nova-accent-icon" />
               <span className="font-semibold text-[#CDE8DF]">{formatBytes(totalDownloadBytes)}</span>
               <span className="text-[#8EB2BE]">saved locally</span>
             </div>
@@ -454,7 +468,7 @@ export function LibraryPage() {
               {activeDownloads.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-2xl border border-[#5B91A3]/30 bg-[#1A2437] p-4"
+                  className="nova-surface nova-active-card rounded-2xl border p-4"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
@@ -509,7 +523,7 @@ export function LibraryPage() {
               </div>
 
               {completedDownloads.length === 0 ? (
-                <div className="rounded-2xl border border-[#5B91A3]/20 bg-[#1A2437] p-6 text-center text-xs text-[#8EB2BE]">
+                <div className="nova-surface rounded-2xl border border-white/15 p-6 text-center text-xs text-[#8EB2BE]">
                   No completed downloads yet. Use any Download button to choose formats.
                 </div>
               ) : (
@@ -519,14 +533,14 @@ export function LibraryPage() {
                     return (
                       <div
                         key={item.id}
-                        className="flex items-center justify-between gap-3 rounded-2xl border border-[#5B91A3]/20 bg-[#1A2437] p-3.5"
+                        className="nova-surface nova-interactive-card flex items-center justify-between gap-3 rounded-2xl border p-3.5"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <button
                             type="button"
                             disabled={!track}
                             onClick={() => track && playTrack(track)}
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#304B63] to-[#5B91A3] text-[#CDE8DF] disabled:opacity-40"
+                            className="nova-accent-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-xl disabled:opacity-40"
                           >
                             <Play className="h-4 w-4 fill-current ml-0.5" />
                           </button>
@@ -545,7 +559,7 @@ export function LibraryPage() {
                             <button
                               type="button"
                               onClick={() => setDownloadModalTrack(track)}
-                              className="inline-flex items-center gap-1.5 rounded-xl bg-[#5B91A3]/20 px-3 py-1.5 text-xs font-semibold text-[#CDE8DF] hover:bg-[#5B91A3]/35 transition"
+                              className="nova-accent-tint border inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition"
                             >
                               <Download className="h-3.5 w-3.5" />
                               Download
@@ -576,10 +590,10 @@ export function LibraryPage() {
                 </h2>
               </div>
 
-              <div className="rounded-2xl border border-[#5B91A3]/20 bg-[#1A2437] p-4 space-y-3">
+              <div className="nova-surface rounded-2xl border border-white/15 p-4 space-y-3">
                 {uploadedTracks.length > 0 && (
-                  <div className="space-y-2 border-b border-[#5B91A3]/15 pb-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-cyan-400">
+                  <div className="space-y-2 border-b border-white/10 pb-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider nova-accent-text">
                       Uploaded Local Audio Files
                     </p>
                     {uploadedTracks.map((track) => (
@@ -590,7 +604,7 @@ export function LibraryPage() {
                         <button
                           type="button"
                           onClick={() => setDownloadModalTrack(track)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#304B63] to-[#5B91A3] px-2.5 py-1 text-[11px] font-semibold text-[#CDE8DF]"
+                          className="nova-accent-btn inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold"
                         >
                           <Download className="h-3 w-3" />
                           Download
@@ -607,7 +621,7 @@ export function LibraryPage() {
                   {tracks.map((track) => (
                     <div
                       key={track.id}
-                      className="flex items-center justify-between gap-3 rounded-xl bg-[#141C2B]/80 px-3 py-2"
+                      className="flex items-center justify-between gap-3 rounded-xl bg-black/25 px-3 py-2"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold text-[#CDE8DF]">
@@ -621,7 +635,7 @@ export function LibraryPage() {
                       <button
                         type="button"
                         onClick={() => setDownloadModalTrack(track)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#5B91A3]/40 px-2.5 py-1.5 text-[11px] font-semibold text-[#CDE8DF] hover:bg-[#5B91A3] hover:text-[#141C2B] transition"
+                        className="nova-accent-tint border inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition"
                       >
                         <Download className="h-3.5 w-3.5" />
                         Download

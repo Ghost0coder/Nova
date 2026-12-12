@@ -254,7 +254,7 @@ export function MixingPage() {
         </div>
 
         {/* Transport & Master Controls */}
-        <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-[#304B63]/20 dark:border-[#5B91A3]/25 bg-white/85 dark:bg-[#1A2437] p-2.5">
+        <div className="nova-surface flex flex-wrap items-center gap-2.5 rounded-2xl border border-white/15 p-2.5">
           <button
             type="button"
             onClick={handleTogglePlayMix}
@@ -270,13 +270,13 @@ export function MixingPage() {
               stopMixEngine();
               setPlayheadSec(0);
             }}
-            className="rounded-xl border border-[#304B63]/20 dark:border-[#5B91A3]/25 p-2 text-[#466177] dark:text-[#CDE8DF] hover:bg-[#5B91A3]/15"
+            className="rounded-xl border border-white/15 p-2 text-[#CDE8DF] hover:bg-white/10"
             title="Stop & Rewind"
           >
             <Square className="h-4 w-4 fill-current" />
           </button>
 
-          <span className="rounded-xl bg-[#141C2B] px-3 py-1.5 font-mono text-xs font-bold text-[#CDE8DF]">
+          <span className="rounded-xl bg-black/35 px-3 py-1.5 font-mono text-xs font-bold text-[#CDE8DF]">
             {formatTime(playheadSec)} / {formatTime(TIMELINE_MAX_SEC)}
           </span>
 
@@ -308,7 +308,7 @@ export function MixingPage() {
           <button
             type="button"
             onClick={handleExportMixdown}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#304B63] px-3.5 py-2 text-xs font-bold text-[#CDE8DF] hover:bg-[#5B91A3] hover:text-[#141C2B] transition"
+            className="nova-accent-tint border inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition"
           >
             <Download className="h-3.5 w-3.5" />
             Export Mixdown
@@ -317,12 +317,12 @@ export function MixingPage() {
       </div>
 
       {/* Add Audio Tracks Toolbar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-[#304B63]/20 dark:border-[#5B91A3]/20 bg-white/80 dark:bg-[#1A2437] p-3.5">
+      <div className="nova-surface flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-white/15 p-3.5">
         <div className="flex flex-wrap items-center gap-2 flex-1">
           <select
             value={selectedLibraryTrackId}
             onChange={(e) => setSelectedLibraryTrackId(e.target.value)}
-            className="flex-1 min-w-[200px] rounded-xl border border-[#304B63]/20 dark:border-[#5B91A3]/25 bg-[#EEF5F3] dark:bg-[#141C2B] px-3 py-2 text-xs text-[#141C2B] dark:text-[#CDE8DF] focus:outline-none"
+            className="flex-1 min-w-[200px] rounded-xl border border-white/15 bg-black/35 px-3 py-2 text-xs text-[#CDE8DF] focus:outline-none"
           >
             {tracks.map((t) => (
               <option key={t.id} value={t.id}>
@@ -333,14 +333,14 @@ export function MixingPage() {
           <button
             type="button"
             onClick={handleAddFromLibrary}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#304B63] px-3.5 py-2 text-xs font-semibold text-[#CDE8DF] hover:bg-[#5B91A3] hover:text-[#141C2B] transition"
+            className="nova-accent-tint border inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition"
           >
             <Plus className="h-4 w-4" />
             Add Track
           </button>
 
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#5B91A3]/40 bg-[#5B91A3]/15 px-3.5 py-2 text-xs font-semibold text-[#304B63] dark:text-[#CDE8DF] hover:bg-[#5B91A3]/25 transition">
-            <Upload className="h-3.5 w-3.5" />
+          <label className="nova-surface-elevated inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 px-3.5 py-2 text-xs font-semibold text-[#CDE8DF] hover:border-[var(--nova-accent)] transition">
+            <Upload className="h-3.5 w-3.5 nova-accent-icon" />
             Upload Audio Track
             <input
               type="file"
@@ -355,7 +355,7 @@ export function MixingPage() {
         {/* Master Volume & Zoom */}
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2 w-36">
-            <Volume2 className="h-4 w-4 text-[#5B91A3] shrink-0" />
+            <Volume2 className="h-4 w-4 nova-accent-icon shrink-0" />
             <input
               type="range"
               min={0}
@@ -365,7 +365,7 @@ export function MixingPage() {
               onChange={(e) => setMasterVolume(Number(e.target.value))}
               className="tw-slider w-full"
               style={{
-                background: `linear-gradient(to right, #5B91A3 0%, #CDE8DF ${masterVolume * 100}%, rgba(91,145,163,0.22) ${masterVolume * 100}%, rgba(91,145,163,0.22) 100%)`,
+                background: `linear-gradient(to right, var(--nova-accent) 0%, var(--nova-accent-secondary) ${masterVolume * 100}%, rgba(91,145,163,0.22) ${masterVolume * 100}%, rgba(91,145,163,0.22) 100%)`,
                 borderRadius: '9999px',
                 height: '5px',
               }}
@@ -374,11 +374,11 @@ export function MixingPage() {
           </div>
 
           <div className="flex items-center gap-1.5 text-xs">
-            <span className="text-[#466177] dark:text-[#8EB2BE]">Zoom</span>
+            <span className="text-[#8EB2BE]">Zoom</span>
             <button
               type="button"
               onClick={() => setZoom((z) => Math.max(0.75, Number((z - 0.25).toFixed(2))))}
-              className="rounded-lg bg-[#304B63]/20 px-2 py-1 font-bold text-[#141C2B] dark:text-[#CDE8DF]"
+              className="rounded-lg bg-black/30 px-2 py-1 font-bold text-[#CDE8DF]"
             >
               -
             </button>
@@ -386,7 +386,7 @@ export function MixingPage() {
             <button
               type="button"
               onClick={() => setZoom((z) => Math.min(2, Number((z + 0.25).toFixed(2))))}
-              className="rounded-lg bg-[#304B63]/20 px-2 py-1 font-bold text-[#141C2B] dark:text-[#CDE8DF]"
+              className="rounded-lg bg-black/30 px-2 py-1 font-bold text-[#CDE8DF]"
             >
               +
             </button>
@@ -395,10 +395,10 @@ export function MixingPage() {
       </div>
 
       {/* Multi-Track Mixer & Timeline Interface */}
-      <div className="overflow-hidden rounded-3xl border border-[#304B63]/20 dark:border-[#5B91A3]/25 bg-white/90 dark:bg-[#141C2B] shadow-xl">
+      <div className="nova-surface overflow-hidden rounded-3xl border border-white/15 shadow-xl">
         {/* Timeline Ruler */}
-        <div className="grid grid-cols-1 lg:grid-cols-[290px_1fr] border-b border-[#304B63]/20 dark:border-[#5B91A3]/20 bg-[#E3EFEA]/70 dark:bg-[#1A2437]">
-          <div className="px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[#466177] dark:text-[#8EB2BE]">
+        <div className="nova-surface-elevated grid grid-cols-1 lg:grid-cols-[290px_1fr] border-b border-white/10">
+          <div className="px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[#8EB2BE]">
             Channel Strips ({mixTracks.length})
           </div>
           <div
@@ -414,13 +414,17 @@ export function MixingPage() {
             className="relative hidden lg:flex items-center justify-between px-3 py-2.5 cursor-pointer select-none"
           >
             {[0, 5, 10, 15, 20, 25, 30, 35, 40].map((sec) => (
-              <span key={sec} className="font-mono text-[10px] text-[#466177] dark:text-[#8EB2BE]">
+              <span key={sec} className="font-mono text-[10px] text-[#8EB2BE]">
                 {sec}s
               </span>
             ))}
             <div
-              className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-cyan-400 shadow-[0_0_8px_#22d3ee]"
-              style={{ left: `${(playheadSec / TIMELINE_MAX_SEC) * 100}%` }}
+              className="pointer-events-none absolute top-0 bottom-0 w-0.5"
+              style={{
+                left: `${(playheadSec / TIMELINE_MAX_SEC) * 100}%`,
+                backgroundColor: 'var(--nova-accent)',
+                boxShadow: '0 0 8px var(--nova-accent-glow)',
+              }}
             />
           </div>
         </div>
@@ -446,7 +450,7 @@ export function MixingPage() {
                   className="grid grid-cols-1 lg:grid-cols-[290px_1fr] items-stretch"
                 >
                   {/* Channel Controls */}
-                  <div className="flex flex-col gap-2.5 border-b lg:border-b-0 lg:border-r border-[#304B63]/15 dark:border-[#5B91A3]/15 bg-white/60 dark:bg-[#1A2437]/65 p-3.5">
+                  <div className="nova-surface-elevated flex flex-col gap-2.5 border-b lg:border-b-0 lg:border-r border-white/10 p-3.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <span
@@ -546,11 +550,14 @@ export function MixingPage() {
                   </div>
 
                   {/* Timeline Clip Region */}
-                  <div className="relative min-h-[92px] bg-[#EEF5F3]/50 dark:bg-[#0E1420]/70 p-2 overflow-x-auto">
+                  <div className="relative min-h-[92px] bg-black/35 p-2 overflow-x-auto">
                     {/* Playhead Line */}
                     <div
-                      className="pointer-events-none absolute top-0 bottom-0 z-10 w-0.5 bg-cyan-400/90"
-                      style={{ left: `${(playheadSec / TIMELINE_MAX_SEC) * 100}%` }}
+                      className="pointer-events-none absolute top-0 bottom-0 z-10 w-0.5"
+                      style={{
+                        left: `${(playheadSec / TIMELINE_MAX_SEC) * 100}%`,
+                        backgroundColor: 'var(--nova-accent)',
+                      }}
                     />
 
                     {/* Audio Clip Block */}
@@ -562,7 +569,7 @@ export function MixingPage() {
                         marginLeft: `${leftPct}%`,
                         width: `${Math.max(14, widthPct)}%`,
                         borderColor: track.color,
-                        background: `linear-gradient(135deg, rgba(48,75,99,0.55), rgba(20,28,43,0.85))`,
+                        background: `linear-gradient(135deg, color-mix(in srgb, ${track.color} 22%, var(--nova-bg-mid)), var(--nova-bg-base))`,
                       }}
                     >
                       <div className="flex items-center justify-between gap-2">

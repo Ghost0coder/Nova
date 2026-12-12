@@ -2,33 +2,141 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Register color properties so layered CSS gradients transition smoothly across mood switches */
+@property --nova-accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #39C6D3;
+}
+@property --nova-accent-secondary {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #78E5E8;
+}
+@property --nova-bg-base {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #071422;
+}
+@property --nova-bg-mid {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #0D253A;
+}
+@property --nova-bg-surface {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(11, 29, 46, 0.74);
+}
+@property --nova-bg-surface-elevated {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(15, 39, 62, 0.86);
+}
+@property --nova-bg-chrome {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(7, 19, 32, 0.88);
+}
+@property --nova-bg-glow-top {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(57, 198, 211, 0.30);
+}
+@property --nova-bg-glow-bottom {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(45, 212, 191, 0.22);
+}
+@property --nova-bg-glow-center {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(57, 198, 211, 0.14);
+}
+
 @layer base {
   :root {
-    --tw-bg-primary: #141C2B;
-    --tw-bg-surface: #1A2437;
-    --tw-bg-elevated: #223047;
+    --tw-bg-primary: #071422;
+    --tw-bg-surface: rgba(11, 29, 46, 0.74);
+    --tw-bg-elevated: rgba(15, 39, 62, 0.86);
     --tw-text-primary: #CDE8DF;
     --tw-text-muted: #8EB2BE;
-    --tw-border: rgba(91, 145, 163, 0.2);
+    --tw-border: rgba(91, 145, 163, 0.22);
 
-    /* Dynamic Mood Accent Variables (Default: Chill) */
+    /* Dynamic Mood Accent & Background Variables (Default: Chill) */
     --nova-accent: #39C6D3;
     --nova-accent-secondary: #78E5E8;
     --nova-accent-glow: #39C6D355;
+    --nova-bg-base: #071422;
+    --nova-bg-mid: #0D253A;
+    --nova-bg-surface: rgba(11, 29, 46, 0.74);
+    --nova-bg-surface-elevated: rgba(15, 39, 62, 0.86);
+    --nova-bg-chrome: rgba(7, 19, 32, 0.88);
+    --nova-bg-glow-top: rgba(57, 198, 211, 0.30);
+    --nova-bg-glow-bottom: rgba(45, 212, 191, 0.22);
+    --nova-bg-glow-center: rgba(57, 198, 211, 0.14);
+
+    transition:
+      --nova-accent 420ms ease,
+      --nova-accent-secondary 420ms ease,
+      --nova-bg-base 480ms ease,
+      --nova-bg-mid 480ms ease,
+      --nova-bg-surface 480ms ease,
+      --nova-bg-surface-elevated 480ms ease,
+      --nova-bg-chrome 480ms ease,
+      --nova-bg-glow-top 480ms ease,
+      --nova-bg-glow-bottom 480ms ease,
+      --nova-bg-glow-center 480ms ease;
   }
 
   body {
-    background-color: #141C2B;
+    background-color: var(--nova-bg-base);
     color: #CDE8DF;
   }
+}
+
+/* Global layered mood-based atmospheric background */
+.nova-app-shell {
+  min-height: 100vh;
+  color: #CDE8DF;
+  background-color: var(--nova-bg-base);
+  background-image:
+    radial-gradient(circle at 86% 8%, var(--nova-bg-glow-top) 0%, transparent 48%),
+    radial-gradient(circle at 12% 86%, var(--nova-bg-glow-bottom) 0%, transparent 52%),
+    radial-gradient(ellipse at 52% 40%, var(--nova-bg-glow-center) 0%, transparent 64%),
+    linear-gradient(155deg, var(--nova-bg-base) 0%, var(--nova-bg-mid) 52%, var(--nova-bg-base) 100%);
+  background-attachment: fixed;
+}
+
+.nova-surface {
+  background-color: var(--nova-bg-surface);
+  backdrop-filter: blur(18px);
+}
+
+.nova-surface-elevated {
+  background-color: var(--nova-bg-surface-elevated);
+  backdrop-filter: blur(20px);
+}
+
+.nova-chrome-top {
+  background-color: var(--nova-bg-chrome);
+  border-color: color-mix(in srgb, var(--nova-accent) 22%, rgba(255, 255, 255, 0.08));
+  backdrop-filter: blur(22px);
+}
+
+.nova-chrome-bottom {
+  background-color: var(--nova-bg-chrome);
+  border-color: color-mix(in srgb, var(--nova-accent) 26%, rgba(255, 255, 255, 0.1));
+  box-shadow: 0 -10px 36px -8px rgba(0, 0, 0, 0.6), 0 -4px 24px -10px var(--nova-accent-glow);
+  backdrop-filter: blur(24px);
 }
 
 /* Centralized mood-driven accent utility classes */
 .nova-accent-btn {
   background: linear-gradient(135deg, var(--nova-accent), var(--nova-accent-secondary));
-  color: #141C2B;
+  color: #0D1420;
   box-shadow: 0 0 24px -5px var(--nova-accent-glow);
-  transition: transform 180ms ease, box-shadow 250ms ease, filter 200ms ease, background 300ms ease;
+  transition: transform 180ms ease, box-shadow 250ms ease, filter 200ms ease;
 }
 
 .nova-accent-btn:hover {
@@ -39,62 +147,60 @@
 .nova-accent-pill {
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--nova-accent) 30%, #141C2B),
-    color-mix(in srgb, var(--nova-accent-secondary) 22%, #1E2E46)
+    color-mix(in srgb, var(--nova-accent) 34%, var(--nova-bg-base)),
+    color-mix(in srgb, var(--nova-accent-secondary) 24%, var(--nova-bg-mid))
   );
   color: #CDE8DF;
   border: 1px solid var(--nova-accent);
   box-shadow: 0 0 18px -3px var(--nova-accent-glow);
-  transition: background 250ms ease, color 200ms ease, border-color 250ms ease, box-shadow 250ms ease;
+  transition: color 200ms ease, border-color 250ms ease, box-shadow 250ms ease;
 }
 
 .nova-accent-tint {
   background-color: color-mix(in srgb, var(--nova-accent) 16%, transparent);
   color: var(--nova-accent-secondary);
   border-color: color-mix(in srgb, var(--nova-accent) 45%, transparent);
-  transition: background-color 250ms ease, color 250ms ease, border-color 250ms ease;
+  transition: background-color 250ms ease, color 200ms ease, border-color 250ms ease;
 }
 
 .nova-accent-text {
   color: var(--nova-accent-secondary);
-  transition: color 150ms ease;
+  transition: color 180ms ease;
 }
 
 .nova-accent-icon {
   color: var(--nova-accent);
-  transition: color 150ms ease;
+  transition: color 180ms ease;
 }
 
 .nova-accent-dot {
   background-color: var(--nova-accent);
   box-shadow: 0 0 10px var(--nova-accent-glow);
-  transition: background-color 150ms ease, box-shadow 150ms ease;
+  transition: background-color 180ms ease, box-shadow 180ms ease;
 }
 
 .nova-accent-bar {
   background: linear-gradient(90deg, var(--nova-accent), var(--nova-accent-secondary));
-  transition: background 250ms ease;
 }
 
 .nova-wave-bar {
-  background: linear-gradient(to top, #304B63, var(--nova-accent), var(--nova-accent-secondary));
-  transition: background 250ms ease;
+  background: linear-gradient(to top, var(--nova-bg-mid), var(--nova-accent), var(--nova-accent-secondary));
 }
 
 .nova-interactive-card {
-  border-color: rgba(91, 145, 163, 0.2);
+  border-color: color-mix(in srgb, var(--nova-accent) 20%, rgba(255, 255, 255, 0.08));
   transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease, background-color 220ms ease;
 }
 
 .nova-interactive-card:hover {
-  border-color: color-mix(in srgb, var(--nova-accent) 60%, transparent);
+  border-color: color-mix(in srgb, var(--nova-accent) 62%, transparent);
   box-shadow: 0 0 22px -10px var(--nova-accent-glow);
 }
 
 .nova-active-card {
   border-color: var(--nova-accent);
   box-shadow: 0 0 24px -6px var(--nova-accent-glow);
-  transition: border-color 250ms ease, box-shadow 250ms ease, background 250ms ease;
+  transition: border-color 250ms ease, box-shadow 250ms ease, background-color 250ms ease;
 }
 
 /* Custom sleek range inputs for Nova player & studio faders */
@@ -120,7 +226,7 @@ input[type='range'].tw-slider::-webkit-slider-thumb {
   border: 2px solid #ffffff;
   margin-top: -4.5px;
   box-shadow: 0 0 12px 2px var(--nova-accent-glow);
-  transition: transform 120ms ease, background-color 150ms ease, box-shadow 150ms ease;
+  transition: transform 120ms ease, background-color 180ms ease, box-shadow 180ms ease;
 }
 
 input[type='range'].tw-slider:hover::-webkit-slider-thumb {
@@ -159,9 +265,9 @@ input[type='range'].tw-slider:hover::-webkit-slider-thumb {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(91, 145, 163, 0.35);
+  background: color-mix(in srgb, var(--nova-accent) 32%, transparent);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--nova-accent) 65%, transparent);
+  background: color-mix(in srgb, var(--nova-accent) 62%, transparent);
 }

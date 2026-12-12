@@ -54,7 +54,7 @@ export function HomePage() {
     <div className="space-y-7">
       {/* Futuristic Studio Hero Banner matching reference screenshot */}
       <section
-        className="relative overflow-hidden rounded-[28px] border bg-[#0A111E] p-6 sm:p-8 lg:px-10 lg:py-9 text-[#CDE8DF] transition-all duration-300"
+        className="nova-surface relative overflow-hidden rounded-[28px] border p-6 sm:p-8 lg:px-10 lg:py-9 text-[#CDE8DF] transition-all duration-300"
         style={{
           borderColor: 'color-mix(in srgb, var(--nova-accent) 45%, rgba(255,255,255,0.14))',
           boxShadow: '0 0 42px -12px var(--nova-accent-glow)',
@@ -65,14 +65,14 @@ export function HomePage() {
           src={heroHeadphonesImg}
           alt=""
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center lg:object-[58%_center] opacity-85"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center lg:object-[58%_center] opacity-75 mix-blend-lighten"
         />
-        {/* Layered dark navy readability gradient so text & stats pop cleanly */}
+        {/* Layered mood-tinted dark readability gradient so text & stats pop cleanly */}
         <div
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              'linear-gradient(90deg, rgba(10,17,30,0.96) 0%, rgba(10,17,30,0.88) 38%, rgba(10,17,30,0.22) 66%, rgba(10,17,30,0.58) 100%)',
+              'linear-gradient(90deg, color-mix(in srgb, var(--nova-bg-base) 94%, transparent) 0%, color-mix(in srgb, var(--nova-bg-base) 84%, transparent) 38%, color-mix(in srgb, var(--nova-bg-base) 26%, transparent) 66%, color-mix(in srgb, var(--nova-bg-base) 58%, transparent) 100%)',
           }}
         />
         <div
@@ -83,7 +83,7 @@ export function HomePage() {
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           {/* Left Hero Copy + Action Buttons */}
           <div className="max-w-lg space-y-4">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#0D1627]/80 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-[#CDE8DF] backdrop-blur-md">
+            <div className="nova-surface-elevated inline-flex items-center gap-2 rounded-full border border-white/15 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-[#CDE8DF]">
               <span className="h-2 w-2 rounded-full nova-accent-dot animate-pulse" />
               NOVA STUDIO ENGINE ACTIVE
             </div>
@@ -113,7 +113,7 @@ export function HomePage() {
                   className="inline-flex items-center gap-2.5 rounded-full border-2 px-5 py-2.5 text-xs font-bold text-white backdrop-blur-md transition hover:scale-[1.03]"
                   style={{
                     background:
-                      'linear-gradient(135deg, color-mix(in srgb, var(--nova-accent) 32%, #0D1627), rgba(166,107,250,0.32))',
+                      'linear-gradient(135deg, color-mix(in srgb, var(--nova-accent) 34%, var(--nova-bg-base)), color-mix(in srgb, var(--nova-accent-secondary) 24%, var(--nova-bg-mid)))',
                     borderColor: 'var(--nova-accent)',
                     boxShadow: '0 0 24px -2px var(--nova-accent-glow)',
                   }}
@@ -128,7 +128,7 @@ export function HomePage() {
                 </button>
               )}
 
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-[#0D1627]/75 px-4 py-2.5 text-xs font-semibold text-[#CDE8DF] backdrop-blur-md hover:border-[var(--nova-accent)] hover:bg-[#152238] transition">
+              <label className="nova-surface inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/20 px-4 py-2.5 text-xs font-semibold text-[#CDE8DF] hover:border-[var(--nova-accent)] transition">
                 <Upload className="h-3.5 w-3.5 nova-accent-icon" />
                 Upload Local Audio
                 <input
@@ -147,7 +147,7 @@ export function HomePage() {
             <button
               type="button"
               onClick={() => openLibrarySection('all')}
-              className="nova-interactive-card flex flex-col items-start justify-between rounded-2xl border border-white/15 bg-[#0D1627]/75 p-3.5 text-left backdrop-blur-xl min-h-[112px]"
+              className="nova-surface nova-interactive-card flex flex-col items-start justify-between rounded-2xl border p-3.5 text-left min-h-[112px]"
             >
               <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#9BB2C4]">
                 <Music className="h-3.5 w-3.5 nova-accent-icon" />
@@ -162,7 +162,7 @@ export function HomePage() {
             <button
               type="button"
               onClick={() => openLibrarySection('liked')}
-              className="nova-interactive-card flex flex-col items-start justify-between rounded-2xl border border-white/15 bg-[#0D1627]/75 p-3.5 text-left backdrop-blur-xl min-h-[112px]"
+              className="nova-surface nova-interactive-card flex flex-col items-start justify-between rounded-2xl border p-3.5 text-left min-h-[112px]"
             >
               <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#9BB2C4]">
                 <Heart className="h-3.5 w-3.5 nova-accent-icon" />
@@ -177,7 +177,7 @@ export function HomePage() {
             <button
               type="button"
               onClick={() => openLibrarySection('downloads')}
-              className="nova-interactive-card flex flex-col items-start justify-between rounded-2xl border border-white/15 bg-[#0D1627]/75 p-3.5 text-left backdrop-blur-xl min-h-[112px]"
+              className="nova-surface nova-interactive-card flex flex-col items-start justify-between rounded-2xl border p-3.5 text-left min-h-[112px]"
             >
               <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#9BB2C4]">
                 <Download className="h-3.5 w-3.5 nova-accent-icon" />
@@ -262,7 +262,7 @@ export function HomePage() {
 
         {/* Dedicated Mood-Filtered Songs Section */}
         <div
-          className="rounded-3xl border bg-[#0E1524]/85 p-4 sm:p-5 space-y-3 backdrop-blur-xl transition-all duration-300"
+          className="nova-surface rounded-3xl border p-4 sm:p-5 space-y-3 transition-all duration-300"
           style={{
             borderColor: 'color-mix(in srgb, var(--nova-accent) 32%, transparent)',
           }}
@@ -273,7 +273,7 @@ export function HomePage() {
               <h3 className="text-base font-bold text-[#CDE8DF]">
                 {activeMoodTheme.name} Mix
               </h3>
-              <span className="rounded-lg bg-[#090E1A] px-2 py-0.5 font-mono text-[11px] nova-accent-text">
+              <span className="rounded-lg bg-black/30 px-2 py-0.5 font-mono text-[11px] nova-accent-text">
                 {moodTracks.length} {moodTracks.length === 1 ? 'track' : 'tracks'}
               </span>
             </div>
@@ -341,7 +341,7 @@ export function HomePage() {
                 key={track.id}
                 type="button"
                 onClick={() => playTrack(track)}
-                className="nova-interactive-card flex w-full items-center gap-3 rounded-2xl border bg-[#121A2B] p-3 text-left"
+                className="nova-surface nova-interactive-card flex w-full items-center gap-3 rounded-2xl border p-3 text-left"
               >
                 <div
                   className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${track.coverGradient} text-white`}
@@ -383,7 +383,7 @@ export function HomePage() {
             return (
               <div
                 key={album.id}
-                className="nova-interactive-card group rounded-2xl border bg-[#121A2B] p-4 hover:-translate-y-0.5"
+                className="nova-surface nova-interactive-card group rounded-2xl border p-4 hover:-translate-y-0.5"
               >
                 <div
                   className={`relative mb-3 flex h-36 items-end justify-between rounded-2xl bg-gradient-to-br ${album.coverGradient} p-3.5 shadow-md`}
@@ -434,7 +434,7 @@ export function HomePage() {
             return (
               <div
                 key={pl.id}
-                className="nova-interactive-card flex items-center justify-between gap-4 rounded-2xl border bg-[#121A2B] p-4"
+                className="nova-surface nova-interactive-card flex items-center justify-between gap-4 rounded-2xl border p-4"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className={`h-14 w-14 shrink-0 rounded-2xl bg-gradient-to-br ${pl.coverGradient} shadow-md`} />

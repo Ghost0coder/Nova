@@ -201,11 +201,11 @@ export function StudioPage() {
       {/* Header + Track Picker */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full bg-[#5B91A3]/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#5B91A3]">
+          <div className="nova-accent-tint border inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider">
             <Sparkles className="h-3.5 w-3.5" />
             Nova AI Studio
           </div>
-          <h1 className="mt-2 text-2xl sm:text-3xl font-extrabold text-[#141C2B] dark:text-[#CDE8DF]">
+          <h1 className="mt-2 text-2xl sm:text-3xl font-extrabold text-[#CDE8DF]">
             Stem Separation &amp; Vocal Workspaces
           </h1>
         </div>
@@ -214,7 +214,7 @@ export function StudioPage() {
           <select
             value={selectedTrack?.id || ''}
             onChange={(e) => setStudioSelectedTrackId(e.target.value)}
-            className="rounded-xl border border-[#304B63]/20 dark:border-[#5B91A3]/25 bg-white dark:bg-[#1A2437] px-3.5 py-2 text-xs font-semibold text-[#141C2B] dark:text-[#CDE8DF] focus:outline-none"
+            className="nova-surface rounded-xl border border-white/15 px-3.5 py-2 text-xs font-semibold text-[#CDE8DF] focus:outline-none"
           >
             {tracks.map((t) => (
               <option key={t.id} value={t.id}>
@@ -248,7 +248,7 @@ export function StudioPage() {
       />
 
       {/* Workspace Mode Switcher */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-2xl border border-[#304B63]/20 dark:border-[#5B91A3]/20 bg-white/80 dark:bg-[#1A2437] p-1.5">
+      <div className="nova-surface grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-2xl border border-white/15 p-1.5">
         {(
           [
             { id: 'vocal', label: 'AI Vocal Separator', icon: Wand2 },
@@ -278,7 +278,14 @@ export function StudioPage() {
 
       {/* Active Track Waveform Banner */}
       {selectedTrack && (
-        <div className="rounded-3xl border border-[#5B91A3]/25 bg-gradient-to-r from-[#141C2B] via-[#1B2A3E] to-[#304B63] p-5 text-[#CDE8DF]">
+        <div
+          className="nova-surface rounded-3xl border p-5 text-[#CDE8DF]"
+          style={{
+            borderColor: 'color-mix(in srgb, var(--nova-accent) 32%, transparent)',
+            background:
+              'linear-gradient(125deg, var(--nova-bg-mid), color-mix(in srgb, var(--nova-accent) 16%, var(--nova-bg-base)))',
+          }}
+        >
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div className="flex items-center gap-3">
               <div className={`h-11 w-11 rounded-xl bg-gradient-to-br ${selectedTrack.coverGradient}`} />
@@ -324,9 +331,9 @@ export function StudioPage() {
       {/* TAB 1: AI Vocal Separator */}
       {activeTab === 'vocal' && (
         <div className="grid gap-6 lg:grid-cols-2">
-          <div className="rounded-3xl border border-[#304B63]/20 dark:border-[#5B91A3]/20 bg-white/85 dark:bg-[#1A2437] p-5 space-y-4">
+          <div className="nova-surface rounded-3xl border border-white/15 p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-[#141C2B] dark:text-[#CDE8DF]">
+              <h2 className="text-base font-bold text-[#CDE8DF]">
                 4-Stem AI Isolation Mixer
               </h2>
               <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-400">
@@ -346,10 +353,10 @@ export function StudioPage() {
               return (
                 <div
                   key={key}
-                  className="rounded-2xl border border-[#304B63]/15 dark:border-[#5B91A3]/15 bg-[#EEF5F3]/70 dark:bg-[#141C2B]/70 p-3.5 space-y-2"
+                  className="rounded-2xl border border-white/10 bg-black/25 p-3.5 space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#141C2B] dark:text-[#CDE8DF]">
+                    <span className="text-xs font-bold text-[#CDE8DF]">
                       {label}
                     </span>
                     <div className="flex items-center gap-2">
@@ -388,12 +395,12 @@ export function StudioPage() {
             })}
           </div>
 
-          <div className="rounded-3xl border border-[#304B63]/20 dark:border-[#5B91A3]/20 bg-white/85 dark:bg-[#1A2437] p-5 flex flex-col justify-between space-y-4">
+          <div className="nova-surface rounded-3xl border border-white/15 p-5 flex flex-col justify-between space-y-4">
             <div className="space-y-3">
-              <h2 className="text-base font-bold text-[#141C2B] dark:text-[#CDE8DF]">
+              <h2 className="text-base font-bold text-[#CDE8DF]">
                 Export Isolated Stems
               </h2>
-              <p className="text-xs text-[#466177] dark:text-[#8EB2BE]">
+              <p className="text-xs text-[#8EB2BE]">
                 Download clean vocal acapellas or custom stem balances directly from your browser session.
               </p>
 
@@ -405,18 +412,18 @@ export function StudioPage() {
                 ].map((item) => (
                   <div
                     key={item.suffix}
-                    className="flex items-center justify-between rounded-2xl border border-[#304B63]/15 dark:border-[#5B91A3]/20 bg-[#EEF5F3]/70 dark:bg-[#141C2B]/70 p-3.5"
+                    className="flex items-center justify-between rounded-2xl border border-white/10 bg-black/25 p-3.5"
                   >
                     <div className="flex items-center gap-2.5">
-                      <Music2 className="h-4 w-4 text-[#5B91A3]" />
-                      <span className="text-xs font-semibold text-[#141C2B] dark:text-[#CDE8DF]">
+                      <Music2 className="h-4 w-4 nova-accent-icon" />
+                      <span className="text-xs font-semibold text-[#CDE8DF]">
                         {item.label}
                       </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => selectedTrack && triggerTrackFileDownload(selectedTrack, item.suffix)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#304B63] px-3 py-1.5 text-[11px] font-semibold text-[#CDE8DF] hover:bg-[#5B91A3] hover:text-[#141C2B] transition"
+                      className="nova-accent-tint border inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-semibold transition"
                     >
                       <Download className="h-3.5 w-3.5" />
                       Export WAV
@@ -426,7 +433,7 @@ export function StudioPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[#5B91A3]/10 border border-[#5B91A3]/25 p-3.5 text-xs text-[#304B63] dark:text-[#CDE8DF]">
+            <div className="nova-accent-tint rounded-2xl border p-3.5 text-xs">
               Tip: Toggle <strong>SOLO</strong> on Vocals or Instrumental while playing Studio Preview to hear the live Web Audio spectral filter.
             </div>
           </div>
@@ -435,20 +442,20 @@ export function StudioPage() {
 
       {/* TAB 2: Instrumental Separator */}
       {activeTab === 'instrumental' && (
-        <div className="rounded-3xl border border-[#304B63]/20 dark:border-[#5B91A3]/20 bg-white/85 dark:bg-[#1A2437] p-6 space-y-5">
+        <div className="nova-surface rounded-3xl border border-white/15 p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-[#141C2B] dark:text-[#CDE8DF]">
+              <h2 className="text-lg font-bold text-[#CDE8DF]">
                 Instrumental Separator &amp; Backing Builder
               </h2>
-              <p className="text-xs text-[#466177] dark:text-[#8EB2BE]">
+              <p className="text-xs text-[#8EB2BE]">
                 Suppress lead vocal frequencies and boost stereo instrument beds for clean backing tracks.
               </p>
             </div>
             <button
               type="button"
               onClick={() => selectedTrack && triggerTrackFileDownload(selectedTrack, 'instrumental-master')}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#304B63] to-[#5B91A3] px-4 py-2 text-xs font-bold text-[#CDE8DF]"
+              className="nova-accent-btn inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold"
             >
               <Download className="h-4 w-4" />
               Download Instrumental
@@ -463,13 +470,13 @@ export function StudioPage() {
             ].map((band) => (
               <div
                 key={band.key}
-                className="rounded-2xl border border-[#304B63]/15 dark:border-[#5B91A3]/20 bg-[#EEF5F3]/70 dark:bg-[#141C2B]/70 p-4 space-y-3"
+                className="rounded-2xl border border-white/10 bg-black/25 p-4 space-y-3"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#141C2B] dark:text-[#CDE8DF]">
+                  <span className="text-xs font-bold text-[#CDE8DF]">
                     {band.label}
                   </span>
-                  <span className="font-mono text-xs text-[#5B91A3]">{band.value}%</span>
+                  <span className="font-mono text-xs nova-accent-text">{band.value}%</span>
                 </div>
                 <input
                   type="range"
@@ -481,7 +488,7 @@ export function StudioPage() {
                   }
                   className="tw-slider w-full"
                   style={{
-                    background: `linear-gradient(to right, #5B91A3 0%, #CDE8DF ${band.value}%, rgba(91,145,163,0.22) ${band.value}%, rgba(91,145,163,0.22) 100%)`,
+                    background: `linear-gradient(to right, var(--nova-accent) 0%, var(--nova-accent-secondary) ${band.value}%, rgba(91,145,163,0.22) ${band.value}%, rgba(91,145,163,0.22) 100%)`,
                     borderRadius: '9999px',
                     height: '5px',
                   }}
@@ -495,8 +502,8 @@ export function StudioPage() {
       {/* TAB 3: BGM Workspace */}
       {activeTab === 'bgm' && (
         <div className="grid gap-6 lg:grid-cols-2">
-          <div className="rounded-3xl border border-[#304B63]/20 dark:border-[#5B91A3]/20 bg-white/85 dark:bg-[#1A2437] p-5 space-y-3">
-            <h2 className="text-base font-bold text-[#141C2B] dark:text-[#CDE8DF]">
+          <div className="nova-surface rounded-3xl border border-white/15 p-5 space-y-3">
+            <h2 className="text-base font-bold text-[#CDE8DF]">
               Select Background Music Bed
             </h2>
             <div className="grid gap-2.5 sm:grid-cols-2">
@@ -509,12 +516,12 @@ export function StudioPage() {
                     onClick={() => setSelectedBgm(bed.id)}
                     className={`rounded-2xl border p-4 text-left transition ${
                       active
-                        ? 'border-[#5B91A3] bg-[#5B91A3]/15'
-                        : 'border-[#304B63]/15 dark:border-[#5B91A3]/15 bg-[#EEF5F3]/70 dark:bg-[#141C2B]/70 hover:border-[#5B91A3]/50'
+                        ? 'nova-active-card nova-accent-tint'
+                        : 'nova-interactive-card bg-black/25'
                     }`}
                   >
-                    <p className="text-sm font-bold text-[#141C2B] dark:text-[#CDE8DF]">{bed.name}</p>
-                    <p className="mt-1 text-xs text-[#466177] dark:text-[#8EB2BE]">
+                    <p className="text-sm font-bold text-[#CDE8DF]">{bed.name}</p>
+                    <p className="mt-1 text-xs text-[#8EB2BE]">
                       {bed.mood} · {bed.bpm} BPM
                     </p>
                   </button>
@@ -523,18 +530,18 @@ export function StudioPage() {
             </div>
           </div>
 
-          <div className="rounded-3xl border border-[#304B63]/20 dark:border-[#5B91A3]/20 bg-white/85 dark:bg-[#1A2437] p-5 space-y-4">
-            <h2 className="text-base font-bold text-[#141C2B] dark:text-[#CDE8DF]">
+          <div className="nova-surface rounded-3xl border border-white/15 p-5 space-y-4">
+            <h2 className="text-base font-bold text-[#CDE8DF]">
               BGM Ducking &amp; Transition Controls
             </h2>
 
             <div className="space-y-3">
               <div>
                 <div className="flex justify-between text-xs mb-1">
-                  <span className="font-semibold text-[#141C2B] dark:text-[#CDE8DF]">
+                  <span className="font-semibold text-[#CDE8DF]">
                     Auto-Duck Under Voice
                   </span>
-                  <span className="font-mono text-[#5B91A3]">-{bgmDucking}%</span>
+                  <span className="font-mono nova-accent-text">-{bgmDucking}%</span>
                 </div>
                 <input
                   type="range"
@@ -544,7 +551,7 @@ export function StudioPage() {
                   onChange={(e) => setBgmDucking(Number(e.target.value))}
                   className="tw-slider w-full"
                   style={{
-                    background: `linear-gradient(to right, #5B91A3 0%, #CDE8DF ${bgmDucking}%, rgba(91,145,163,0.22) ${bgmDucking}%, rgba(91,145,163,0.22) 100%)`,
+                    background: `linear-gradient(to right, var(--nova-accent) 0%, var(--nova-accent-secondary) ${bgmDucking}%, rgba(91,145,163,0.22) ${bgmDucking}%, rgba(91,145,163,0.22) 100%)`,
                     borderRadius: '9999px',
                     height: '5px',
                   }}
@@ -553,10 +560,10 @@ export function StudioPage() {
 
               <div>
                 <div className="flex justify-between text-xs mb-1">
-                  <span className="font-semibold text-[#141C2B] dark:text-[#CDE8DF]">
+                  <span className="font-semibold text-[#CDE8DF]">
                     Fade In / Fade Out
                   </span>
-                  <span className="font-mono text-[#5B91A3]">{bgmFadeSec}s</span>
+                  <span className="font-mono nova-accent-text">{bgmFadeSec}s</span>
                 </div>
                 <input
                   type="range"
@@ -566,7 +573,7 @@ export function StudioPage() {
                   onChange={(e) => setBgmFadeSec(Number(e.target.value))}
                   className="tw-slider w-full"
                   style={{
-                    background: `linear-gradient(to right, #5B91A3 0%, #CDE8DF ${bgmFadeSec * 10}%, rgba(91,145,163,0.22) ${bgmFadeSec * 10}%, rgba(91,145,163,0.22) 100%)`,
+                    background: `linear-gradient(to right, var(--nova-accent) 0%, var(--nova-accent-secondary) ${bgmFadeSec * 10}%, rgba(91,145,163,0.22) ${bgmFadeSec * 10}%, rgba(91,145,163,0.22) 100%)`,
                     borderRadius: '9999px',
                     height: '5px',
                   }}
@@ -574,19 +581,19 @@ export function StudioPage() {
               </div>
 
               <div className="flex items-center justify-between pt-2">
-                <label className="flex items-center gap-2 text-xs font-semibold text-[#141C2B] dark:text-[#CDE8DF] cursor-pointer">
+                <label className="flex items-center gap-2 text-xs font-semibold text-[#CDE8DF] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={bgmLoop}
                     onChange={(e) => setBgmLoop(e.target.checked)}
-                    className="rounded border-[#5B91A3] text-[#5B91A3]"
+                    className="rounded border-[#5B91A3]"
                   />
                   Seamless BGM Loop
                 </label>
                 <button
                   type="button"
                   onClick={() => selectedTrack && triggerTrackFileDownload(selectedTrack, 'bgm-mix')}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#304B63] to-[#5B91A3] px-3.5 py-2 text-xs font-bold text-[#CDE8DF]"
+                  className="nova-accent-btn inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Export BGM Bed
@@ -600,9 +607,16 @@ export function StudioPage() {
       {/* TAB 4: Karaoke Workspace */}
       {activeTab === 'karaoke' && (
         <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-          <div className="rounded-3xl border border-[#5B91A3]/25 bg-gradient-to-br from-[#141C2B] via-[#1B2538] to-[#304B63] p-6 text-[#CDE8DF] space-y-4">
+          <div
+            className="nova-surface rounded-3xl border p-6 text-[#CDE8DF] space-y-4"
+            style={{
+              borderColor: 'color-mix(in srgb, var(--nova-accent) 32%, transparent)',
+              background:
+                'linear-gradient(135deg, var(--nova-bg-mid), color-mix(in srgb, var(--nova-accent) 16%, var(--nova-bg-base)))',
+            }}
+          >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-widest text-cyan-300">
+              <span className="text-xs font-bold uppercase tracking-widest nova-accent-text">
                 Karaoke Lyric Teleprompter
               </span>
               <span className="font-mono text-xs text-[#8EB2BE]">{formatTime(previewTime)}</span>
@@ -617,7 +631,7 @@ export function StudioPage() {
                     key={line.time}
                     className={`text-lg sm:text-xl font-bold transition-all ${
                       active
-                        ? 'text-[#CDE8DF] scale-[1.01] drop-shadow-[0_0_12px_rgba(125,211,252,0.45)]'
+                        ? 'text-[#CDE8DF] scale-[1.01] drop-shadow-[0_0_12px_var(--nova-accent-glow)]'
                         : 'text-[#8EB2BE]/45'
                     }`}
                   >
@@ -628,8 +642,8 @@ export function StudioPage() {
             </div>
           </div>
 
-          <div className="rounded-3xl border border-[#304B63]/20 dark:border-[#5B91A3]/20 bg-white/85 dark:bg-[#1A2437] p-5 space-y-4">
-            <h2 className="text-base font-bold text-[#141C2B] dark:text-[#CDE8DF]">
+          <div className="nova-surface rounded-3xl border border-white/15 p-5 space-y-4">
+            <h2 className="text-base font-bold text-[#CDE8DF]">
               Karaoke Controls
             </h2>
 

@@ -55,8 +55,8 @@ export function UploadDropzone({
         compact ? 'p-4' : 'p-6 sm:p-8'
       } ${
         dragging
-          ? 'border-[#CDE8DF] bg-[#5B91A3]/20 shadow-glow'
-          : 'border-[#5B91A3]/35 bg-[#E3EFEA]/50 dark:bg-[#1B2538]/70 hover:border-[#5B91A3] hover:bg-[#5B91A3]/10'
+          ? 'nova-active-card nova-surface-elevated'
+          : 'nova-surface nova-interactive-card'
       }`}
     >
       <input
@@ -72,16 +72,16 @@ export function UploadDropzone({
       />
 
       <div className={`flex ${compact ? 'items-center gap-4' : 'flex-col items-center text-center gap-3'}`}>
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#304B63] via-[#5B91A3] to-[#7C3AED] text-[#CDE8DF] shadow-glow">
+        <div className="nova-accent-tint border flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
           {uploading ? <FileAudio className="h-6 w-6 animate-pulse" /> : <UploadCloud className="h-6 w-6" />}
         </div>
         <div className={compact ? 'flex-1 min-w-0' : ''}>
-          <p className="text-sm font-bold text-[#141C2B] dark:text-[#CDE8DF]">
+          <p className="text-sm font-bold text-[#CDE8DF]">
             {uploading ? 'Processing audio metadata...' : title}
           </p>
-          <p className="mt-0.5 text-xs text-[#466177] dark:text-[#8EB2BE]">{subtitle}</p>
+          <p className="mt-0.5 text-xs text-[#8EB2BE]">{subtitle}</p>
         </div>
-        <span className="rounded-xl bg-[#304B63] px-3.5 py-2 text-xs font-semibold text-[#CDE8DF] shadow-sm">
+        <span className="nova-accent-btn rounded-xl px-3.5 py-2 text-xs font-bold">
           Choose Audio
         </span>
       </div>

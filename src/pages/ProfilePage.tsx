@@ -40,10 +40,24 @@ export function ProfilePage() {
   return (
     <div className="space-y-8">
       {/* User Profile Header Card */}
-      <section className="rounded-3xl border border-[#5B91A3]/30 bg-gradient-to-br from-[#141C2B] via-[#22364D] to-[#304B63] p-6 sm:p-8 text-[#CDE8DF] shadow-glow">
+      <section
+        className="nova-surface rounded-3xl border p-6 sm:p-8 text-[#CDE8DF] transition-all duration-300"
+        style={{
+          borderColor: 'color-mix(in srgb, var(--nova-accent) 35%, rgba(255,255,255,0.12))',
+          background:
+            'linear-gradient(135deg, color-mix(in srgb, var(--nova-bg-mid) 90%, transparent), color-mix(in srgb, var(--nova-accent) 16%, var(--nova-bg-base)))',
+          boxShadow: '0 0 36px -12px var(--nova-accent-glow)',
+        }}
+      >
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-3xl bg-gradient-to-br from-[#5B91A3] via-[#38BDF8] to-[#7C3AED] text-2xl font-extrabold text-white shadow-lg">
+            <div
+              className="flex h-20 w-20 shrink-0 items-center justify-center rounded-3xl text-2xl font-extrabold text-[#0D1420] shadow-lg"
+              style={{
+                background: 'linear-gradient(135deg, var(--nova-accent), var(--nova-accent-secondary))',
+                boxShadow: '0 0 24px -4px var(--nova-accent-glow)',
+              }}
+            >
               {initials}
             </div>
             <div>
@@ -81,60 +95,60 @@ export function ProfilePage() {
 
       <form onSubmit={handleSave} className="grid gap-6 lg:grid-cols-2">
         {/* Account Settings */}
-        <section className="rounded-3xl border border-[#304B63]/20 dark:border-[#5B91A3]/20 bg-white/85 dark:bg-[#1A2437] p-6 space-y-4">
-          <div className="flex items-center gap-2 border-b border-[#304B63]/15 dark:border-[#5B91A3]/15 pb-3">
-            <User className="h-5 w-5 text-[#5B91A3]" />
-            <h2 className="text-base font-bold text-[#141C2B] dark:text-[#CDE8DF]">
+        <section className="nova-surface rounded-3xl border border-white/10 p-6 space-y-4">
+          <div className="flex items-center gap-2 border-b border-white/10 pb-3">
+            <User className="h-5 w-5 nova-accent-icon" />
+            <h2 className="text-base font-bold text-[#CDE8DF]">
               Account Settings
             </h2>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="space-y-1.5 text-xs">
-              <span className="font-semibold text-[#304B63] dark:text-[#CDE8DF]">Display Name</span>
+              <span className="font-semibold text-[#CDE8DF]">Display Name</span>
               <input
                 type="text"
                 value={profile.name}
                 onChange={(e) => updateProfile({ name: e.target.value })}
-                className="w-full rounded-xl border border-[#304B63]/20 dark:border-[#5B91A3]/25 bg-[#EEF5F3] dark:bg-[#141C2B] px-3 py-2 text-sm text-[#141C2B] dark:text-[#CDE8DF] focus:border-[#5B91A3] focus:outline-none"
+                className="w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-sm text-[#CDE8DF] focus:border-[var(--nova-accent)] focus:outline-none"
               />
             </label>
 
             <label className="space-y-1.5 text-xs">
-              <span className="font-semibold text-[#304B63] dark:text-[#CDE8DF]">Studio Handle</span>
+              <span className="font-semibold text-[#CDE8DF]">Studio Handle</span>
               <input
                 type="text"
                 value={profile.handle}
                 onChange={(e) => updateProfile({ handle: e.target.value })}
-                className="w-full rounded-xl border border-[#304B63]/20 dark:border-[#5B91A3]/25 bg-[#EEF5F3] dark:bg-[#141C2B] px-3 py-2 text-sm text-[#141C2B] dark:text-[#CDE8DF] focus:border-[#5B91A3] focus:outline-none"
+                className="w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-sm text-[#CDE8DF] focus:border-[var(--nova-accent)] focus:outline-none"
               />
             </label>
           </div>
 
           <label className="block space-y-1.5 text-xs">
-            <span className="font-semibold text-[#304B63] dark:text-[#CDE8DF]">Email Address</span>
+            <span className="font-semibold text-[#CDE8DF]">Email Address</span>
             <input
               type="email"
               value={profile.email}
               onChange={(e) => updateProfile({ email: e.target.value })}
-              className="w-full rounded-xl border border-[#304B63]/20 dark:border-[#5B91A3]/25 bg-[#EEF5F3] dark:bg-[#141C2B] px-3 py-2 text-sm text-[#141C2B] dark:text-[#CDE8DF] focus:border-[#5B91A3] focus:outline-none"
+              className="w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-sm text-[#CDE8DF] focus:border-[var(--nova-accent)] focus:outline-none"
             />
           </label>
 
           <label className="block space-y-1.5 text-xs">
-            <span className="font-semibold text-[#304B63] dark:text-[#CDE8DF]">Producer Bio</span>
+            <span className="font-semibold text-[#CDE8DF]">Producer Bio</span>
             <textarea
               rows={3}
               value={profile.bio}
               onChange={(e) => updateProfile({ bio: e.target.value })}
-              className="w-full rounded-xl border border-[#304B63]/20 dark:border-[#5B91A3]/25 bg-[#EEF5F3] dark:bg-[#141C2B] px-3 py-2 text-sm text-[#141C2B] dark:text-[#CDE8DF] focus:border-[#5B91A3] focus:outline-none"
+              className="w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-sm text-[#CDE8DF] focus:border-[var(--nova-accent)] focus:outline-none"
             />
           </label>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="space-y-1.5 text-xs">
-              <span className="flex items-center gap-1.5 font-semibold text-[#304B63] dark:text-[#CDE8DF]">
-                <Headphones className="h-3.5 w-3.5 text-[#5B91A3]" />
+              <span className="flex items-center gap-1.5 font-semibold text-[#CDE8DF]">
+                <Headphones className="h-3.5 w-3.5 nova-accent-icon" />
                 Playback Quality
               </span>
               <select
@@ -144,7 +158,7 @@ export function ProfilePage() {
                     audioQuality: e.target.value as 'lossless' | 'high' | 'standard',
                   })
                 }
-                className="w-full rounded-xl border border-[#304B63]/20 dark:border-[#5B91A3]/25 bg-[#EEF5F3] dark:bg-[#141C2B] px-3 py-2 text-xs text-[#141C2B] dark:text-[#CDE8DF]"
+                className="w-full rounded-xl border border-white/15 bg-black/35 px-3 py-2 text-xs text-[#CDE8DF]"
               >
                 <option value="lossless">Lossless 24-bit / 48kHz</option>
                 <option value="high">High (320 kbps)</option>
@@ -153,8 +167,8 @@ export function ProfilePage() {
             </label>
 
             <label className="space-y-1.5 text-xs">
-              <span className="flex items-center gap-1.5 font-semibold text-[#304B63] dark:text-[#CDE8DF]">
-                <Shield className="h-3.5 w-3.5 text-[#5B91A3]" />
+              <span className="flex items-center gap-1.5 font-semibold text-[#CDE8DF]">
+                <Shield className="h-3.5 w-3.5 nova-accent-icon" />
                 Default Export Format
               </span>
               <select
@@ -162,7 +176,7 @@ export function ProfilePage() {
                 onChange={(e) =>
                   updateProfile({ exportFormat: e.target.value as 'wav' | 'flac' | 'mp3' })
                 }
-                className="w-full rounded-xl border border-[#304B63]/20 dark:border-[#5B91A3]/25 bg-[#EEF5F3] dark:bg-[#141C2B] px-3 py-2 text-xs text-[#141C2B] dark:text-[#CDE8DF]"
+                className="w-full rounded-xl border border-white/15 bg-black/35 px-3 py-2 text-xs text-[#CDE8DF]"
               >
                 <option value="wav">Uncompressed WAV</option>
                 <option value="flac">Lossless FLAC</option>
@@ -173,11 +187,11 @@ export function ProfilePage() {
         </section>
 
         {/* Preferences */}
-        <section className="rounded-3xl border border-[#304B63]/20 dark:border-[#5B91A3]/20 bg-white/85 dark:bg-[#1A2437] p-6 flex flex-col justify-between space-y-5">
+        <section className="nova-surface rounded-3xl border border-white/10 p-6 flex flex-col justify-between space-y-5">
           <div className="space-y-4">
-            <div className="flex items-center gap-2 border-b border-[#304B63]/15 dark:border-[#5B91A3]/15 pb-3">
-              <Settings className="h-5 w-5 text-[#5B91A3]" />
-              <h2 className="text-base font-bold text-[#141C2B] dark:text-[#CDE8DF]">
+            <div className="flex items-center gap-2 border-b border-white/10 pb-3">
+              <Settings className="h-5 w-5 nova-accent-icon" />
+              <h2 className="text-base font-bold text-[#CDE8DF]">
                 Studio Preferences
               </h2>
             </div>
@@ -232,10 +246,10 @@ export function ProfilePage() {
                 return (
                   <label
                     key={item.key}
-                    className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[#304B63]/15 dark:border-[#5B91A3]/15 bg-[#EEF5F3]/60 dark:bg-[#141C2B]/65 p-3.5"
+                    className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/25 p-3.5"
                   >
                     <div className="flex items-start gap-3">
-                      <Icon className="mt-0.5 h-4 w-4 text-[#5B91A3] shrink-0" />
+                      <Icon className="mt-0.5 h-4 w-4 nova-accent-icon shrink-0" />
                       <div>
                         <p className="text-xs font-bold text-[#141C2B] dark:text-[#CDE8DF]">
                           {item.label}
@@ -247,7 +261,7 @@ export function ProfilePage() {
                       type="checkbox"
                       checked={enabled}
                       onChange={(e) => updateProfile({ [item.key]: e.target.checked })}
-                      className="h-4 w-4 accent-[#5B91A3]"
+                      className="h-4 w-4 accent-[var(--nova-accent)]"
                     />
                   </label>
                 );
