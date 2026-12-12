@@ -35,10 +35,16 @@ function NovaShell() {
     }
   };
 
+  const isCompactWorkspace = activePage === 'studio' || activePage === 'mixing';
+
   return (
     <div className="nova-app-shell">
       <TopNav />
-      <main className="mx-auto max-w-[1440px] px-4 pt-6 pb-32 sm:px-6 sm:pt-8 md:pb-28">
+      <main
+        className={`mx-auto max-w-[1440px] px-4 sm:px-6 transition-[padding] duration-300 ${
+          isCompactWorkspace ? 'pt-4 pb-20 sm:pt-5 md:pb-16' : 'pt-6 pb-32 sm:pt-8 md:pb-28'
+        }`}
+      >
         {renderPage()}
       </main>
       <BottomPlayer />

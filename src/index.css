@@ -129,6 +129,11 @@
   border-color: color-mix(in srgb, var(--nova-accent) 26%, rgba(255, 255, 255, 0.1));
   box-shadow: 0 -10px 36px -8px rgba(0, 0, 0, 0.6), 0 -4px 24px -10px var(--nova-accent-glow);
   backdrop-filter: blur(24px);
+  transition:
+    padding 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 480ms ease,
+    border-color 420ms ease,
+    box-shadow 420ms ease;
 }
 
 /* Centralized mood-driven accent utility classes */
@@ -231,6 +236,17 @@ input[type='range'].tw-slider::-webkit-slider-thumb {
 
 input[type='range'].tw-slider:hover::-webkit-slider-thumb {
   transform: scale(1.18);
+}
+
+.compact-player input[type='range'].tw-slider::-webkit-slider-runnable-track {
+  height: 4px;
+}
+
+.compact-player input[type='range'].tw-slider::-webkit-slider-thumb {
+  height: 11px;
+  width: 11px;
+  border-width: 1.5px;
+  margin-top: -3.5px;
 }
 
 /* Subtle animated waveform bars */
