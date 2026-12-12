@@ -146,10 +146,10 @@ export function DawTopMenus({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] px-3 py-1.5">
           <div ref={menuRef} className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#F59E0B]/15 text-[#F59E0B]">
+              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-cyan-500/15 text-cyan-400">
                 <AudioWaveform className="h-3.5 w-3.5" />
               </span>
-              <span className="text-xs font-bold text-white">Studio Mixer</span>
+              <span className="text-xs font-bold text-white">Nova DJ Studio</span>
             </div>
 
             <span className="text-[#4B5563]">/</span>
@@ -417,7 +417,7 @@ export function DawTopMenus({
             <button
               type="button"
               onClick={() => setShortcutsOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-[#1E2026] px-2.5 py-1 text-xs font-medium text-[#E5E7EB] hover:bg-[#272A32] transition"
+              className="inline-flex h-7 items-center gap-1 rounded border border-white/15 bg-[#1E2026] px-2 text-xs font-medium text-[#E5E7EB] hover:bg-[#272A32] transition"
             >
               <Keyboard className="h-3.5 w-3.5 text-[#9CA3AF]" />
               <span className="hidden sm:inline">Shortcuts</span>
@@ -425,9 +425,37 @@ export function DawTopMenus({
 
             <button
               type="button"
+              onClick={onToggleMediaPanel}
+              title="Toggle Media Library Panel"
+              className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-xs font-medium transition ${
+                showMediaPanel
+                  ? 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200'
+                  : 'border-white/10 bg-[#1E2026] text-[#9CA3AF] hover:text-white'
+              }`}
+            >
+              <PanelLeft className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Media</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onToggleInspectorPanel}
+              title="Toggle Clip Inspector"
+              className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-xs font-medium transition ${
+                showInspectorPanel
+                  ? 'border-purple-400/40 bg-purple-500/15 text-purple-200'
+                  : 'border-white/10 bg-[#1E2026] text-[#9CA3AF] hover:text-white'
+              }`}
+            >
+              <PanelRight className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Inspector</span>
+            </button>
+
+            <button
+              type="button"
               disabled={isExporting}
               onClick={onExportWav}
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#E58A17] px-3.5 py-1 text-xs font-bold text-[#111317] hover:bg-[#F59E0B] disabled:opacity-60 transition shadow-sm"
+              className="inline-flex items-center gap-1.5 rounded-md bg-gradient-to-r from-cyan-400 to-purple-500 px-3 py-1 text-xs font-bold text-[#090D16] hover:brightness-110 disabled:opacity-60 transition shadow-sm"
             >
               <Download className="h-3.5 w-3.5" />
               <span>{isExporting ? 'Rendering...' : 'Export'}</span>
