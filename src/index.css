@@ -238,15 +238,19 @@ input[type='range'].tw-slider:hover::-webkit-slider-thumb {
   transform: scale(1.18);
 }
 
+.nova-chrome-bottom.compact-player {
+  box-shadow: 0 -6px 22px -6px rgba(0, 0, 0, 0.55), 0 -1px 16px -6px var(--nova-accent-glow);
+}
+
 .compact-player input[type='range'].tw-slider::-webkit-slider-runnable-track {
-  height: 4px;
+  height: 3.5px;
 }
 
 .compact-player input[type='range'].tw-slider::-webkit-slider-thumb {
-  height: 11px;
-  width: 11px;
+  height: 10px;
+  width: 10px;
   border-width: 1.5px;
-  margin-top: -3.5px;
+  margin-top: -3.25px;
 }
 
 /* Subtle animated waveform bars */

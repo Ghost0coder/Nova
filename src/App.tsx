@@ -42,7 +42,7 @@ function NovaShell() {
       <TopNav />
       <main
         className={`mx-auto max-w-[1440px] px-4 sm:px-6 transition-[padding] duration-300 ${
-          isCompactWorkspace ? 'pt-4 pb-20 sm:pt-5 md:pb-16' : 'pt-6 pb-32 sm:pt-8 md:pb-28'
+          isCompactWorkspace ? 'pt-3.5 pb-16 sm:pt-4 md:pb-14' : 'pt-6 pb-32 sm:pt-8 md:pb-28'
         }`}
       >
         {renderPage()}
