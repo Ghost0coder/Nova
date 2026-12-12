@@ -16,7 +16,7 @@ import {
 } from '../utils/dawAudio';
 import { createId, formatTime, generatePeaks } from '../utils/formatTime';
 
-const TRACK_COLORS = ['#5B9BD5', '#4EA87E', '#C87A53', '#9F7AEA', '#E58A17', '#38BDF8'];
+const TRACK_COLORS = ['#22D3EE', '#34D399', '#A855F7', '#FB923C', '#38BDF8', '#F472B6'];
 const MAX_TRACKS = 24;
 const DAW_STORAGE_KEY = 'nova_daw_saved_project_v1';
 
@@ -643,11 +643,19 @@ export function MixingPage() {
             const nextTrim = patch.trimStartSec ?? c.trimStartSec;
             const nextDur = patch.durationSec ?? c.durationSec;
             const media = mediaItems.find((m) => m.id === c.mediaId);
+            const movedTrack = patch.trackId
+              ? latestStateRef.current.tracks.find((t) => t.id === patch.trackId)
+              : null;
             const nextPeaks =
               media && (patch.trimStartSec !== undefined || patch.durationSec !== undefined)
                 ? slicePeaksForClip(media.peaks, nextTrim, nextDur, c.maxMediaDurationSec)
                 : c.peaks;
-            return { ...c, ...patch, peaks: nextPeaks };
+            return {
+              ...c,
+              ...patch,
+              ...(movedTrack ? { color: movedTrack.color } : {}),
+              peaks: nextPeaks,
+            };
           }
           // Carry Points: shift downstream clips on the same original track
           if (
