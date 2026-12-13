@@ -202,10 +202,11 @@ export function DawTimeline({
     };
   }, [scrubbingRuler, pxPerSec, onSeekPlayhead]);
 
-  const majorTicks: number[] = [];
-  for (let s = 0; s <= Math.ceil(timelineDurationSec); s += 5) {
-    majorTicks.push(s);
-  }
+  const totalWholeSec = Math.floor(timelineDurationSec);
+  const allSeconds = Array.from({ length: totalWholeSec }, (_, sec) => sec);
+  const showAllMinorLabels = pxPerSec >= 24;
+  const showEvenMinorLabels = pxPerSec >= 14 && pxPerSec < 24;
+  const showHalfSecTicks = pxPerSec >= 34;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-[#0D0E11]">
@@ -228,9 +229,10 @@ export function DawTimeline({
               </button>
             </div>
 
-            {/* Horizontal Time Ruler */}
+            {/* Horizontal Time Ruler with 5s Major + 1s Minor Markers */}
             <div
               ref={rulerRef}
+              data-timeline-ruler="true"
               onPointerDown={(e) => {
                 const rect = e.currentTarget.getBoundingClientRect();
                 const x = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
@@ -238,27 +240,41 @@ export function DawTimeline({
                 setScrubbingRuler(true);
               }}
               style={{ width: `${timelineWidthPx}px` }}
-              className="relative h-7 cursor-pointer bg-[#111216]"
+              className="relative h-8 cursor-pointer bg-[#111216]"
             >
-              {majorTicks.map((sec) => (
-                <div
-                  key={sec}
-                  style={{ left: `${sec * pxPerSec}px` }}
-                  className="absolute top-0 bottom-0 border-l border-white/15 pl-1 pt-0.5 font-mono text-[10px] text-[#9CA3AF]"
-                >
-                  {formatTime(sec)}
-                </div>
-              ))}
+              {allSeconds.map((sec) => {
+                const isMajor = sec % 5 === 0;
+                const showLabel =
+                  isMajor ||
+                  showAllMinorLabels ||
+                  (showEvenMinorLabels && sec % 2 === 0);
 
-              {Array.from({ length: Math.ceil(timelineDurationSec) }, (_, sec) =>
-                sec % 5 !== 0 ? (
+                return (
                   <div
-                    key={`t-${sec}`}
+                    key={sec}
+                    data-ruler-sec={sec}
+                    data-ruler-kind={isMajor ? 'major' : 'minor'}
                     style={{ left: `${sec * pxPerSec}px` }}
-                    className="pointer-events-none absolute bottom-0 h-1.5 border-l border-white/10"
+                    className={
+                      isMajor
+                        ? 'pointer-events-none absolute top-0 bottom-0 border-l border-white/25 pl-1 pt-0.5 font-mono text-[10px] font-semibold text-[#E5E7EB]'
+                        : 'pointer-events-none absolute bottom-0 h-4 border-l border-white/12 pl-0.5 pt-0.5 font-mono text-[8.5px] leading-none text-[#6B7280]'
+                    }
+                  >
+                    {showLabel ? formatTime(sec) : null}
+                  </div>
+                );
+              })}
+
+              {/* Extra 0.5s micro ticks when zoomed in */}
+              {showHalfSecTicks &&
+                allSeconds.map((sec) => (
+                  <div
+                    key={`half-${sec}`}
+                    style={{ left: `${(sec + 0.5) * pxPerSec}px` }}
+                    className="pointer-events-none absolute bottom-0 h-1.5 border-l border-white/[0.07]"
                   />
-                ) : null
-              )}
+                ))}
 
               {/* Amber Triangle Playhead Cap */}
               <div
@@ -434,7 +450,10 @@ export function DawTimeline({
                     <div
                       style={{
                         width: `${timelineWidthPx}px`,
-                        backgroundImage: `repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0px, rgba(255,255,255,0.05) 1px, transparent 1px, transparent ${5 * pxPerSec}px)`,
+                        backgroundImage: [
+                          `repeating-linear-gradient(90deg, rgba(255,255,255,0.085) 0px, rgba(255,255,255,0.085) 1px, transparent 1px, transparent ${5 * pxPerSec}px)`,
+                          `repeating-linear-gradient(90deg, rgba(255,255,255,0.032) 0px, rgba(255,255,255,0.032) 1px, transparent 1px, transparent ${pxPerSec}px)`,
+                        ].join(', '),
                       }}
                       onDragOver={(e) => {
                         if (e.dataTransfer.types.includes('application/x-nova-media-id')) {
