@@ -1,5 +1,4 @@
 import {
-  ArrowRight,
   Disc3,
   Download,
   Flame,
@@ -201,15 +200,6 @@ export function HomePage() {
             <Flame className="h-5 w-5 nova-accent-icon" />
             <h2 className="text-lg sm:text-xl font-bold text-white">Music Moods</h2>
           </div>
-
-          <button
-            type="button"
-            onClick={() => openLibrarySection('all')}
-            className="inline-flex items-center gap-1 text-xs font-semibold nova-accent-text hover:underline"
-          >
-            <span>See All</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
         </div>
 
         {/* 8 Mood Cards in One Horizontal Row on Desktop, Horizontal Scroll on Mobile */}
@@ -341,18 +331,9 @@ export function HomePage() {
         </section>
 
         <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <History className="h-5 w-5 nova-accent-icon" />
-              <h2 className="text-lg font-bold text-[#CDE8DF]">Recently Played</h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => openLibrarySection('all')}
-              className="text-xs font-semibold nova-accent-text hover:underline"
-            >
-              Full history
-            </button>
+          <div className="flex items-center gap-2">
+            <History className="h-5 w-5 nova-accent-icon" />
+            <h2 className="text-lg font-bold text-[#CDE8DF]">Recently Played</h2>
           </div>
           <div className="space-y-2.5">
             {recentTracks.map((track) => {
