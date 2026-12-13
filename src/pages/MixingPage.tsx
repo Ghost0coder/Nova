@@ -750,6 +750,14 @@ export function MixingPage() {
     }
   }, [pushSnapshot]);
 
+  const handleCancelClipTransform = useCallback(() => {
+    if (preDragSnapshotRef.current) {
+      setClips(preDragSnapshotRef.current.clips);
+      setDawTracks(preDragSnapshotRef.current.tracks);
+      preDragSnapshotRef.current = null;
+    }
+  }, []);
+
   const handleCommitClipMove = useCallback(
     (clipId: string, nextStartSec: number, nextTrackId: string) => {
       const targetBefore = latestStateRef.current.clips.find((c) => c.id === clipId);
@@ -1363,6 +1371,7 @@ export function MixingPage() {
             onDuplicateForAltDrag={handleDuplicateForAltDrag}
             onLiveChangeClip={handleLiveChangeClip}
             onCommitClipTransform={handleCommitClipTransform}
+            onCancelClipTransform={handleCancelClipTransform}
             onCommitClipMove={handleCommitClipMove}
             onDropMediaOnTrack={(mediaId, trackId, startSec) => {
               const media = mediaItems.find((m) => m.id === mediaId);
