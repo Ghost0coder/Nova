@@ -62,27 +62,41 @@ interface DawTimelineProps {
     carryDeltaSec?: number
   ) => void;
   onCommitClipTransform: () => void;
+  onCommitClipMove?: (clipId: string, nextStartSec: number, nextTrackId: string) => void;
   onDropMediaOnTrack: (mediaId: string, trackId: string, startSec: number) => void;
   onSplitClip: (clipId: string) => void;
   onDuplicateClip: (clipId: string) => void;
   onDeleteClip: (clipId: string) => void;
 }
 
-type DragMode = 'move' | 'resize-left' | 'resize-right';
+type TrimMode = 'resize-left' | 'resize-right';
 
-interface ActiveDragState {
-  mode: DragMode;
+interface ActiveTrimState {
+  mode: TrimMode;
   clipId: string;
-  startX: number;
-  origScrollLeft: number;
+  startTimelineX: number;
   origStartSec: number;
   origTrimStartSec: number;
   origDurationSec: number;
   maxMediaDurationSec: number;
-  lastAppliedStartSec: number;
   hasMoved: boolean;
   pointerId: number;
-  captureEl: HTMLElement | null;
+}
+
+interface ActiveMoveState {
+  clipId: string;
+  clipEl: HTMLElement;
+  origStartSec: number;
+  origDurationSec: number;
+  origTrackIndex: number;
+  origTrackId: string;
+  pointerOffsetInClipPx: number;
+  startClientX: number;
+  startClientY: number;
+  lastStartSec: number;
+  lastTrackId: string;
+  hasMoved: boolean;
+  pointerId: number;
 }
 
 interface TrackReorderDragState {
@@ -117,6 +131,7 @@ export function DawTimeline({
   onDuplicateForAltDrag,
   onLiveChangeClip,
   onCommitClipTransform,
+  onCommitClipMove,
   onDropMediaOnTrack,
   onSplitClip,
   onDuplicateClip,
@@ -126,11 +141,15 @@ export function DawTimeline({
   const timelineWidthPx = Math.max(660, Math.ceil(timelineDurationSec * pxPerSec));
   const rulerRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const [dragState, setDragState] = useState<ActiveDragState | null>(null);
+  const tracksAreaRef = useRef<HTMLDivElement>(null);
+
+  const [trimState, setTrimState] = useState<ActiveTrimState | null>(null);
+  const [movingClipId, setMovingClipId] = useState<string | null>(null);
+  const [hoverTrackId, setHoverTrackId] = useState<string | null>(null);
   const [trackDrag, setTrackDrag] = useState<TrackReorderDragState | null>(null);
   const [scrubbingRuler, setScrubbingRuler] = useState(false);
 
-  // Refs prevent pointer listeners from tearing down & re-binding mid-drag
+  const activeMoveRef = useRef<ActiveMoveState | null>(null);
   const pxPerSecRef = useRef(pxPerSec);
   pxPerSecRef.current = pxPerSec;
   const snapEnabledRef = useRef(snapEnabled);
@@ -143,6 +162,8 @@ export function DawTimeline({
   onLiveChangeClipRef.current = onLiveChangeClip;
   const onCommitClipTransformRef = useRef(onCommitClipTransform);
   onCommitClipTransformRef.current = onCommitClipTransform;
+  const onCommitClipMoveRef = useRef(onCommitClipMove);
+  onCommitClipMoveRef.current = onCommitClipMove;
   const onReorderTrackRef = useRef(onReorderTrack);
   onReorderTrackRef.current = onReorderTrack;
 
@@ -152,37 +173,104 @@ export function DawTimeline({
     return Number((Math.round(safe * 2) / 2).toFixed(2));
   };
 
-  // Horizontal Clip Move & Left/Right Edge Trim handlers (scroll- & zoom-aware)
+  // Smooth zero-re-render Grab & Move handler (scroll-, zoom-, offset-, and track-row-aware)
   useEffect(() => {
-    if (!dragState) return;
-    const active = dragState;
+    if (!movingClipId) return;
 
     const handleMove = (e: PointerEvent) => {
-      const scrollDelta =
-        (scrollContainerRef.current?.scrollLeft ?? active.origScrollLeft) - active.origScrollLeft;
-      const deltaX = e.clientX - active.startX + scrollDelta;
+      const m = activeMoveRef.current;
+      if (!m || !rulerRef.current || !tracksAreaRef.current) return;
+
+      const curPxPerSec = pxPerSecRef.current;
+      if (!m.hasMoved) {
+        const dist = Math.hypot(e.clientX - m.startClientX, e.clientY - m.startClientY);
+        if (dist < 3) return;
+        m.hasMoved = true;
+      }
+
+      const rulerLeft = rulerRef.current.getBoundingClientRect().left;
+      const tracksTop = tracksAreaRef.current.getBoundingClientRect().top;
+
+      // Exact pointer-to-clip offset preservation accounting for scroll and zoom
+      const rawLeftPx = e.clientX - rulerLeft - m.pointerOffsetInClipPx;
+      const maxStart = Math.max(m.origStartSec, MAX_TIMELINE_BOUND_SEC - m.origDurationSec);
+      const rawStartSec = Math.max(0, Math.min(maxStart, rawLeftPx / curPxPerSec));
+      const nextStartSec = snapValue(rawStartSec);
+
+      // Vertical cross-track row placement
+      const relY = e.clientY - tracksTop;
+      const targetTrackIdx = Math.max(
+        0,
+        Math.min(tracksRef.current.length - 1, Math.floor(relY / LANE_HEIGHT))
+      );
+      const nextTrack = tracksRef.current[targetTrackIdx];
+      const nextTrackId = nextTrack ? nextTrack.id : m.origTrackId;
+
+      const dxPx = (nextStartSec - m.origStartSec) * curPxPerSec;
+      const dyPx = (targetTrackIdx - m.origTrackIndex) * LANE_HEIGHT;
+
+      m.lastStartSec = nextStartSec;
+      m.lastTrackId = nextTrackId;
+
+      const activeEl =
+        tracksAreaRef.current.querySelector<HTMLElement>(`[data-clip-id="${m.clipId}"]`) ??
+        m.clipEl;
+      m.clipEl = activeEl;
+      activeEl.style.willChange = 'transform';
+      activeEl.style.zIndex = '25';
+      activeEl.style.transform = `translate3d(${dxPx}px, ${dyPx}px, 0)`;
+
+      setHoverTrackId((prev) => (prev === nextTrackId ? prev : nextTrackId));
+    };
+
+    const handleUp = () => {
+      const m = activeMoveRef.current;
+      activeMoveRef.current = null;
+      if (m) {
+        try {
+          tracksAreaRef.current?.releasePointerCapture?.(m.pointerId);
+        } catch {
+          // ignore if not captured
+        }
+        m.clipEl.style.transform = '';
+        m.clipEl.style.zIndex = '';
+        m.clipEl.style.willChange = '';
+        if (m.hasMoved && (m.lastStartSec !== m.origStartSec || m.lastTrackId !== m.origTrackId)) {
+          onCommitClipMoveRef.current?.(m.clipId, m.lastStartSec, m.lastTrackId);
+        }
+      }
+      setHoverTrackId(null);
+      setMovingClipId(null);
+    };
+
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleUp);
+    return () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleUp);
+    };
+  }, [movingClipId]);
+
+  // Separate Trim Edge handlers (scroll- & zoom-accurate via rulerRef.getBoundingClientRect().left)
+  useEffect(() => {
+    if (!trimState) return;
+    const active = trimState;
+
+    const handleMove = (e: PointerEvent) => {
+      if (!rulerRef.current) return;
+      const curPxPerSec = pxPerSecRef.current;
+      const curTimelineX = e.clientX - rulerRef.current.getBoundingClientRect().left;
+      const deltaX = curTimelineX - active.startTimelineX;
 
       if (!active.hasMoved && Math.abs(deltaX) < 2) {
         return;
       }
       active.hasMoved = true;
-
-      const curPxPerSec = pxPerSecRef.current;
       const deltaSec = deltaX / curPxPerSec;
 
-      if (active.mode === 'move') {
-        const maxStart = Math.max(active.origStartSec, MAX_TIMELINE_BOUND_SEC - active.origDurationSec);
-        const rawStart = Math.max(0, Math.min(maxStart, active.origStartSec + deltaSec));
-        const nextStart = snapValue(rawStart);
-        const carryDelta = nextStart - active.lastAppliedStartSec;
-        active.lastAppliedStartSec = nextStart;
-
-        onLiveChangeClipRef.current(
-          active.clipId,
-          { startSec: nextStart },
-          carryDelta
-        );
-      } else if (active.mode === 'resize-right') {
+      if (active.mode === 'resize-right') {
         const maxLen = Math.max(1, active.maxMediaDurationSec - active.origTrimStartSec);
         const rawEnd = active.origStartSec + active.origDurationSec + deltaSec;
         const snappedEnd = snapEnabledRef.current ? Math.round(rawEnd * 2) / 2 : rawEnd;
@@ -190,7 +278,7 @@ export function DawTimeline({
         onLiveChangeClipRef.current(active.clipId, {
           durationSec: Number(nextDur.toFixed(2)),
         });
-      } else if (active.mode === 'resize-left') {
+      } else {
         const origEndSec = active.origStartSec + active.origDurationSec;
         const minStartByTrim = active.origStartSec - active.origTrimStartSec;
         const maxStartByLen = origEndSec - 1;
@@ -211,14 +299,14 @@ export function DawTimeline({
 
     const handleUp = () => {
       try {
-        active.captureEl?.releasePointerCapture?.(active.pointerId);
+        tracksAreaRef.current?.releasePointerCapture?.(active.pointerId);
       } catch {
-        // ignore if already released
+        // ignore
       }
       if (active.hasMoved) {
         onCommitClipTransformRef.current();
       }
-      setDragState(null);
+      setTrimState(null);
     };
 
     window.addEventListener('pointermove', handleMove);
@@ -229,7 +317,7 @@ export function DawTimeline({
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
     };
-  }, [dragState]);
+  }, [trimState]);
 
   // Separate Track Header Vertical Reordering handlers
   useEffect(() => {
@@ -309,8 +397,7 @@ export function DawTimeline({
   const allHalfSeconds = Array.from({ length: halfStepCount }, (_, idx) => Number((idx * 0.5).toFixed(1)));
   const showMedium1sLabels = pxPerSec >= 24;
   const showMediumEvenLabels = pxPerSec >= 13 && pxPerSec < 24;
-  const showMinorHalfLabels = pxPerSec >= 56; // 0.5s * 56 >= 28px ensures zero overlap on 0:00.5 labels
-
+  const showMinorHalfLabels = pxPerSec >= 56;
   const halfSecPx = Math.max(4, 0.5 * pxPerSec);
 
   return (
@@ -399,8 +486,8 @@ export function DawTimeline({
             </div>
           </div>
 
-          {/* Track Rows Area */}
-          <div className="relative">
+          {/* Track Rows Area (also holds stable pointer capture for cross-track moves) */}
+          <div ref={tracksAreaRef} className="relative">
             {tracks.length === 0 ? (
               <div className="flex flex-col items-center justify-center p-10 text-center text-xs text-[#6B7280] space-y-2">
                 <p>No tracks on the timeline yet.</p>
@@ -417,7 +504,8 @@ export function DawTimeline({
                 const trackClips = clips.filter((c) => c.trackId === track.id);
                 const isSelectedTrack = selectedTrackId === track.id;
                 const isBeingReordered = trackDrag?.hasMoved && trackDrag.trackId === track.id;
-                const isDropTarget =
+                const isClipDropTarget = Boolean(movingClipId && hoverTrackId === track.id);
+                const isReorderDropTarget =
                   trackDrag?.hasMoved &&
                   trackDrag.targetIndex === trackIdx &&
                   trackDrag.origIndex !== trackIdx;
@@ -428,7 +516,7 @@ export function DawTimeline({
                     data-track-row={track.id}
                     style={{ height: `${LANE_HEIGHT}px` }}
                     className={`flex border-b transition-colors ${
-                      isDropTarget
+                      isReorderDropTarget
                         ? 'border-b-2 border-[#F59E0B]'
                         : 'border-white/[0.06]'
                     } ${isBeingReordered ? 'opacity-70 bg-[#1B1F2A]' : ''}`}
@@ -462,7 +550,7 @@ export function DawTimeline({
                         });
                       }}
                       title="Drag track header vertically to reorder tracks"
-                      className={`sticky left-0 z-10 flex w-52 sm:w-56 shrink-0 border-r border-white/[0.08] cursor-ns-resize transition ${
+                      className={`sticky left-0 z-30 flex w-52 sm:w-56 shrink-0 border-r border-white/[0.08] cursor-ns-resize transition ${
                         isSelectedTrack ? 'bg-[#191B21]' : 'bg-[#141519]'
                       }`}
                     >
@@ -628,7 +716,13 @@ export function DawTimeline({
                       }}
                       className={`relative h-full ${
                         track.muted ? 'opacity-45' : ''
-                      } ${isSelectedTrack ? 'bg-white/[0.015]' : ''}`}
+                      } ${
+                        isClipDropTarget
+                          ? 'bg-white/[0.04] ring-1 ring-inset ring-white/15'
+                          : isSelectedTrack
+                            ? 'bg-white/[0.015]'
+                            : ''
+                      }`}
                     >
                       {/* Center zero-crossing reference hairline */}
                       <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-white/[0.04]" />
@@ -637,6 +731,7 @@ export function DawTimeline({
                         const leftPx = clip.startSec * pxPerSec;
                         const widthPx = Math.max(28, clip.durationSec * pxPerSec);
                         const isSelected = selectedClipId === clip.id;
+                        const isBeingMoved = movingClipId === clip.id;
                         const palette = getTrackWavePalette(trackIdx, track.color || clip.color);
                         const media = mediaItems.find((m) => m.id === clip.mediaId);
                         const audioBuf = audioBuffers[clip.mediaId] ?? null;
@@ -660,12 +755,14 @@ export function DawTimeline({
                               backgroundColor: isSelected
                                 ? 'rgba(13, 17, 25, 0.96)'
                                 : 'rgba(10, 13, 20, 0.88)',
-                              boxShadow: isSelected
-                                ? `0 0 14px -3px ${palette.primary}80`
-                                : 'none',
+                              boxShadow: isBeingMoved
+                                ? `0 8px 24px -4px rgba(0,0,0,0.85), 0 0 18px -2px ${palette.primary}`
+                                : isSelected
+                                  ? `0 0 14px -3px ${palette.primary}80`
+                                  : 'none',
                             }}
                             onPointerDown={(e) => {
-                              if (e.button !== 0) return;
+                              if (e.button !== 0 || !rulerRef.current) return;
                               e.stopPropagation();
                               e.preventDefault();
                               let targetClip = clip;
@@ -675,25 +772,34 @@ export function DawTimeline({
                               }
                               onSelectClip(targetClip.id);
                               onSelectTrack(track.id);
+
+                              const rulerLeft = rulerRef.current.getBoundingClientRect().left;
+                              const curTimelineX = e.clientX - rulerLeft;
+                              const clipStartPx = targetClip.startSec * pxPerSec;
+                              const pointerOffsetInClipPx = curTimelineX - clipStartPx;
+
                               try {
-                                e.currentTarget.setPointerCapture?.(e.pointerId);
+                                tracksAreaRef.current?.setPointerCapture?.(e.pointerId);
                               } catch {
                                 // ignore if unavailable
                               }
-                              setDragState({
-                                mode: 'move',
+
+                              activeMoveRef.current = {
                                 clipId: targetClip.id,
-                                startX: e.clientX,
-                                origScrollLeft: scrollContainerRef.current?.scrollLeft ?? 0,
+                                clipEl: e.currentTarget,
                                 origStartSec: targetClip.startSec,
-                                origTrimStartSec: targetClip.trimStartSec,
                                 origDurationSec: targetClip.durationSec,
-                                maxMediaDurationSec: targetClip.maxMediaDurationSec,
-                                lastAppliedStartSec: targetClip.startSec,
+                                origTrackIndex: trackIdx,
+                                origTrackId: track.id,
+                                pointerOffsetInClipPx,
+                                startClientX: e.clientX,
+                                startClientY: e.clientY,
+                                lastStartSec: targetClip.startSec,
+                                lastTrackId: track.id,
                                 hasMoved: false,
                                 pointerId: e.pointerId,
-                                captureEl: e.currentTarget,
-                              });
+                              };
+                              setMovingClipId(targetClip.id);
                             }}
                             className={`group absolute top-1 bottom-1 overflow-hidden rounded-[4px] border touch-none select-none transition-[border-color,box-shadow] duration-150 ${
                               isSelected ? 'border-[1.5px]' : ''
@@ -798,33 +904,34 @@ export function DawTimeline({
                             <div
                               data-clip-trim="left"
                               onPointerDown={(e) => {
-                                if (e.button !== 0) return;
+                                if (e.button !== 0 || !rulerRef.current) return;
                                 e.stopPropagation();
                                 e.preventDefault();
                                 onSelectClip(clip.id);
                                 onSelectTrack(track.id);
+                                const startTimelineX =
+                                  e.clientX - rulerRef.current.getBoundingClientRect().left;
                                 try {
-                                  e.currentTarget.setPointerCapture?.(e.pointerId);
+                                  tracksAreaRef.current?.setPointerCapture?.(e.pointerId);
                                 } catch {
                                   // ignore
                                 }
-                                setDragState({
+                                setTrimState({
                                   mode: 'resize-left',
                                   clipId: clip.id,
-                                  startX: e.clientX,
-                                  origScrollLeft: scrollContainerRef.current?.scrollLeft ?? 0,
+                                  startTimelineX,
                                   origStartSec: clip.startSec,
                                   origTrimStartSec: clip.trimStartSec,
                                   origDurationSec: clip.durationSec,
                                   maxMediaDurationSec: clip.maxMediaDurationSec,
-                                  lastAppliedStartSec: clip.startSec,
                                   hasMoved: false,
                                   pointerId: e.pointerId,
-                                  captureEl: e.currentTarget,
                                 });
                               }}
                               title="Drag edge to trim clip start"
-                              className="absolute left-0 top-0 bottom-0 z-20 flex w-2 touch-none cursor-ew-resize items-center justify-center hover:bg-white/20"
+                              className={`absolute left-0 top-0 bottom-0 z-20 flex touch-none cursor-ew-resize items-center justify-center hover:bg-white/20 ${
+                                widthPx < 48 ? 'w-1.5' : 'w-2'
+                              }`}
                             >
                               {isSelected && (
                                 <span
@@ -838,33 +945,34 @@ export function DawTimeline({
                             <div
                               data-clip-trim="right"
                               onPointerDown={(e) => {
-                                if (e.button !== 0) return;
+                                if (e.button !== 0 || !rulerRef.current) return;
                                 e.stopPropagation();
                                 e.preventDefault();
                                 onSelectClip(clip.id);
                                 onSelectTrack(track.id);
+                                const startTimelineX =
+                                  e.clientX - rulerRef.current.getBoundingClientRect().left;
                                 try {
-                                  e.currentTarget.setPointerCapture?.(e.pointerId);
+                                  tracksAreaRef.current?.setPointerCapture?.(e.pointerId);
                                 } catch {
                                   // ignore
                                 }
-                                setDragState({
+                                setTrimState({
                                   mode: 'resize-right',
                                   clipId: clip.id,
-                                  startX: e.clientX,
-                                  origScrollLeft: scrollContainerRef.current?.scrollLeft ?? 0,
+                                  startTimelineX,
                                   origStartSec: clip.startSec,
                                   origTrimStartSec: clip.trimStartSec,
                                   origDurationSec: clip.durationSec,
                                   maxMediaDurationSec: clip.maxMediaDurationSec,
-                                  lastAppliedStartSec: clip.startSec,
                                   hasMoved: false,
                                   pointerId: e.pointerId,
-                                  captureEl: e.currentTarget,
                                 });
                               }}
                               title="Drag edge to trim clip end"
-                              className="absolute right-0 top-0 bottom-0 z-20 flex w-2 touch-none cursor-ew-resize items-center justify-center hover:bg-white/20"
+                              className={`absolute right-0 top-0 bottom-0 z-20 flex touch-none cursor-ew-resize items-center justify-center hover:bg-white/20 ${
+                                widthPx < 48 ? 'w-1.5' : 'w-2'
+                              }`}
                             >
                               {isSelected && (
                                 <span

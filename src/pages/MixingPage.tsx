@@ -750,6 +750,47 @@ export function MixingPage() {
     }
   }, [pushSnapshot]);
 
+  const handleCommitClipMove = useCallback(
+    (clipId: string, nextStartSec: number, nextTrackId: string) => {
+      const targetBefore = latestStateRef.current.clips.find((c) => c.id === clipId);
+      if (!targetBefore) return;
+      if (targetBefore.startSec === nextStartSec && targetBefore.trackId === nextTrackId) return;
+
+      pushSnapshot();
+      const origTrackId = targetBefore.trackId;
+      const origStartSec = targetBefore.startSec;
+      const carryDeltaSec = nextStartSec - origStartSec;
+      const movedTrack = latestStateRef.current.tracks.find((t) => t.id === nextTrackId);
+
+      setClips((prev) =>
+        prev.map((c) => {
+          if (c.id === clipId) {
+            return {
+              ...c,
+              startSec: nextStartSec,
+              trackId: nextTrackId,
+              ...(movedTrack ? { color: movedTrack.color } : {}),
+            };
+          }
+          if (
+            carryPoints &&
+            carryDeltaSec !== 0 &&
+            c.trackId === origTrackId &&
+            c.startSec > origStartSec
+          ) {
+            return {
+              ...c,
+              startSec: Math.max(0, Number((c.startSec + carryDeltaSec).toFixed(2))),
+            };
+          }
+          return c;
+        })
+      );
+      setSelectedTrackId(nextTrackId);
+    },
+    [carryPoints, pushSnapshot]
+  );
+
   const handleUpdateClipFromInspector = (clipId: string, patch: Partial<DawClip>) => {
     pushSnapshot();
     setClips((prev) =>
@@ -1322,6 +1363,7 @@ export function MixingPage() {
             onDuplicateForAltDrag={handleDuplicateForAltDrag}
             onLiveChangeClip={handleLiveChangeClip}
             onCommitClipTransform={handleCommitClipTransform}
+            onCommitClipMove={handleCommitClipMove}
             onDropMediaOnTrack={(mediaId, trackId, startSec) => {
               const media = mediaItems.find((m) => m.id === mediaId);
               if (media) handleInsertMediaToTrack(media, trackId, startSec);
