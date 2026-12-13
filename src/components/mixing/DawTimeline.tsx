@@ -3,6 +3,7 @@ import {
   Activity,
   Circle,
   Copy,
+  GripVertical,
   Headphones,
   Plus,
   Scissors,
@@ -11,16 +12,29 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { DawClip, DawMediaItem, DawTrack } from '../../types/daw';
-import { formatTime } from '../../utils/formatTime';
 import { DawWaveformCanvas } from './DawWaveformCanvas';
 
 const LANE_HEIGHT = 86;
+const MAX_TIMELINE_BOUND_SEC = 300;
 
-function getTrackWavePalette(trackIdx: number, fallback: string): { primary: string; secondary: string } {
-  if (trackIdx === 0) return { primary: '#22D3EE', secondary: '#3B82F6' }; // Track 1: Cyan / Blue
-  if (trackIdx === 1) return { primary: '#22C55E', secondary: '#6EE7B7' }; // Track 2: Green
-  if (trackIdx === 2) return { primary: '#A855F7', secondary: '#FB923C' }; // Track 3: Purple / Orange
-  return { primary: fallback, secondary: fallback };
+function formatRulerTime(sec: number): string {
+  const whole = Math.floor(sec + 0.0001);
+  const mins = Math.floor(whole / 60);
+  const rem = whole % 60;
+  const frac = Math.round((sec - whole) * 10);
+  const base = `${mins}:${String(rem).padStart(2, '0')}`;
+  return frac > 0 ? `${base}.${frac}` : base;
+}
+
+function getTrackWavePalette(trackIdx: number, colorHex?: string): { primary: string; secondary: string } {
+  const upper = (colorHex || '').toUpperCase();
+  if (upper === '#22D3EE') return { primary: '#22D3EE', secondary: '#3B82F6' }; // Track 1: Cyan / Blue
+  if (upper === '#22C55E') return { primary: '#22C55E', secondary: '#6EE7B7' }; // Track 2: Green
+  if (upper === '#A855F7') return { primary: '#A855F7', secondary: '#FB923C' }; // Track 3: Purple / Orange
+  if (trackIdx === 0) return { primary: '#22D3EE', secondary: '#3B82F6' };
+  if (trackIdx === 1) return { primary: '#22C55E', secondary: '#6EE7B7' };
+  if (trackIdx === 2) return { primary: '#A855F7', secondary: '#FB923C' };
+  return { primary: colorHex || '#22D3EE', secondary: colorHex || '#3B82F6' };
 }
 
 interface DawTimelineProps {
@@ -40,6 +54,7 @@ interface DawTimelineProps {
   onAddTrack: () => void;
   onUpdateTrack: (trackId: string, patch: Partial<DawTrack>) => void;
   onDeleteTrack: (trackId: string) => void;
+  onReorderTrack?: (fromIndex: number, toIndex: number) => void;
   onDuplicateForAltDrag: (clipId: string) => DawClip | null;
   onLiveChangeClip: (
     clipId: string,
@@ -59,13 +74,26 @@ interface ActiveDragState {
   mode: DragMode;
   clipId: string;
   startX: number;
-  startY: number;
+  origScrollLeft: number;
   origStartSec: number;
   origTrimStartSec: number;
   origDurationSec: number;
   maxMediaDurationSec: number;
-  origTrackIndex: number;
   lastAppliedStartSec: number;
+  hasMoved: boolean;
+  pointerId: number;
+  captureEl: HTMLElement | null;
+}
+
+interface TrackReorderDragState {
+  trackId: string;
+  origIndex: number;
+  targetIndex: number;
+  startY: number;
+  origScrollTop: number;
+  hasMoved: boolean;
+  pointerId: number;
+  captureEl: HTMLElement | null;
 }
 
 export function DawTimeline({
@@ -85,6 +113,7 @@ export function DawTimeline({
   onAddTrack,
   onUpdateTrack,
   onDeleteTrack,
+  onReorderTrack,
   onDuplicateForAltDrag,
   onLiveChangeClip,
   onCommitClipTransform,
@@ -96,75 +125,100 @@ export function DawTimeline({
   const pxPerSec = 26 * zoom;
   const timelineWidthPx = Math.max(660, Math.ceil(timelineDurationSec * pxPerSec));
   const rulerRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [dragState, setDragState] = useState<ActiveDragState | null>(null);
+  const [trackDrag, setTrackDrag] = useState<TrackReorderDragState | null>(null);
   const [scrubbingRuler, setScrubbingRuler] = useState(false);
 
-  const snapValue = (sec: number) => {
-    if (!snapEnabled) return Number(Math.max(0, sec).toFixed(2));
-    return Number(Math.max(0, Math.round(sec * 2) / 2).toFixed(2));
+  // Refs prevent pointer listeners from tearing down & re-binding mid-drag
+  const pxPerSecRef = useRef(pxPerSec);
+  pxPerSecRef.current = pxPerSec;
+  const snapEnabledRef = useRef(snapEnabled);
+  snapEnabledRef.current = snapEnabled;
+  const tracksRef = useRef(tracks);
+  tracksRef.current = tracks;
+  const trackDragRef = useRef<TrackReorderDragState | null>(null);
+  trackDragRef.current = trackDrag;
+  const onLiveChangeClipRef = useRef(onLiveChangeClip);
+  onLiveChangeClipRef.current = onLiveChangeClip;
+  const onCommitClipTransformRef = useRef(onCommitClipTransform);
+  onCommitClipTransformRef.current = onCommitClipTransform;
+  const onReorderTrackRef = useRef(onReorderTrack);
+  onReorderTrackRef.current = onReorderTrack;
+
+  const snapValue = (sec: number, snap = snapEnabledRef.current) => {
+    const safe = Math.max(0, sec);
+    if (!snap) return Number(safe.toFixed(2));
+    return Number((Math.round(safe * 2) / 2).toFixed(2));
   };
 
-  // Drag & trim pointer handlers
+  // Horizontal Clip Move & Left/Right Edge Trim handlers (scroll- & zoom-aware)
   useEffect(() => {
     if (!dragState) return;
+    const active = dragState;
 
     const handleMove = (e: PointerEvent) => {
-      const deltaX = e.clientX - dragState.startX;
-      const deltaSec = deltaX / pxPerSec;
+      const scrollDelta =
+        (scrollContainerRef.current?.scrollLeft ?? active.origScrollLeft) - active.origScrollLeft;
+      const deltaX = e.clientX - active.startX + scrollDelta;
 
-      if (dragState.mode === 'move') {
-        const nextStart = snapValue(dragState.origStartSec + deltaSec);
-        const deltaY = e.clientY - dragState.startY;
-        const laneShift = Math.round(deltaY / LANE_HEIGHT);
-        const targetTrackIdx = Math.max(
-          0,
-          Math.min(tracks.length - 1, dragState.origTrackIndex + laneShift)
-        );
-        const nextTrackId = tracks[targetTrackIdx]?.id;
-        const carryDelta = nextStart - dragState.lastAppliedStartSec;
-        dragState.lastAppliedStartSec = nextStart;
+      if (!active.hasMoved && Math.abs(deltaX) < 2) {
+        return;
+      }
+      active.hasMoved = true;
 
-        onLiveChangeClip(
-          dragState.clipId,
-          {
-            startSec: nextStart,
-            ...(nextTrackId ? { trackId: nextTrackId } : {}),
-          },
+      const curPxPerSec = pxPerSecRef.current;
+      const deltaSec = deltaX / curPxPerSec;
+
+      if (active.mode === 'move') {
+        const maxStart = Math.max(active.origStartSec, MAX_TIMELINE_BOUND_SEC - active.origDurationSec);
+        const rawStart = Math.max(0, Math.min(maxStart, active.origStartSec + deltaSec));
+        const nextStart = snapValue(rawStart);
+        const carryDelta = nextStart - active.lastAppliedStartSec;
+        active.lastAppliedStartSec = nextStart;
+
+        onLiveChangeClipRef.current(
+          active.clipId,
+          { startSec: nextStart },
           carryDelta
         );
-      } else if (dragState.mode === 'resize-right') {
-        const maxLen = Math.max(
-          1,
-          dragState.maxMediaDurationSec - dragState.origTrimStartSec
-        );
-        const rawEnd = dragState.origStartSec + dragState.origDurationSec + deltaSec;
-        const snappedEnd = snapEnabled ? Math.round(rawEnd * 2) / 2 : rawEnd;
-        const nextDur = Math.max(1, Math.min(maxLen, snappedEnd - dragState.origStartSec));
-        onLiveChangeClip(dragState.clipId, {
+      } else if (active.mode === 'resize-right') {
+        const maxLen = Math.max(1, active.maxMediaDurationSec - active.origTrimStartSec);
+        const rawEnd = active.origStartSec + active.origDurationSec + deltaSec;
+        const snappedEnd = snapEnabledRef.current ? Math.round(rawEnd * 2) / 2 : rawEnd;
+        const nextDur = Math.max(1, Math.min(maxLen, snappedEnd - active.origStartSec));
+        onLiveChangeClipRef.current(active.clipId, {
           durationSec: Number(nextDur.toFixed(2)),
         });
-      } else if (dragState.mode === 'resize-left') {
-        const origEndSec = dragState.origStartSec + dragState.origDurationSec;
-        const minStartByTrim = dragState.origStartSec - dragState.origTrimStartSec;
+      } else if (active.mode === 'resize-left') {
+        const origEndSec = active.origStartSec + active.origDurationSec;
+        const minStartByTrim = active.origStartSec - active.origTrimStartSec;
         const maxStartByLen = origEndSec - 1;
-        const rawStart = dragState.origStartSec + deltaSec;
+        const rawStart = active.origStartSec + deltaSec;
         const snappedStart = snapValue(rawStart);
         const clampedStart = Math.max(
           Math.max(0, minStartByTrim),
           Math.min(maxStartByLen, snappedStart)
         );
-        const deltaFromOrig = clampedStart - dragState.origStartSec;
-        onLiveChangeClip(dragState.clipId, {
+        const deltaFromOrig = clampedStart - active.origStartSec;
+        onLiveChangeClipRef.current(active.clipId, {
           startSec: Number(clampedStart.toFixed(2)),
-          trimStartSec: Number(Math.max(0, dragState.origTrimStartSec + deltaFromOrig).toFixed(2)),
+          trimStartSec: Number(Math.max(0, active.origTrimStartSec + deltaFromOrig).toFixed(2)),
           durationSec: Number((origEndSec - clampedStart).toFixed(2)),
         });
       }
     };
 
     const handleUp = () => {
+      try {
+        active.captureEl?.releasePointerCapture?.(active.pointerId);
+      } catch {
+        // ignore if already released
+      }
+      if (active.hasMoved) {
+        onCommitClipTransformRef.current();
+      }
       setDragState(null);
-      onCommitClipTransform();
     };
 
     window.addEventListener('pointermove', handleMove);
@@ -175,7 +229,55 @@ export function DawTimeline({
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
     };
-  }, [dragState, pxPerSec, snapEnabled, tracks, onLiveChangeClip, onCommitClipTransform]);
+  }, [dragState]);
+
+  // Separate Track Header Vertical Reordering handlers
+  useEffect(() => {
+    if (!trackDrag) return;
+    const active = trackDrag;
+
+    const handleMove = (e: PointerEvent) => {
+      const scrollTopDelta =
+        (scrollContainerRef.current?.scrollTop ?? active.origScrollTop) - active.origScrollTop;
+      const deltaY = e.clientY - active.startY + scrollTopDelta;
+
+      if (!active.hasMoved && Math.abs(deltaY) < 6) {
+        return;
+      }
+      const laneShift = Math.round(deltaY / LANE_HEIGHT);
+      const nextTarget = Math.max(
+        0,
+        Math.min(tracksRef.current.length - 1, active.origIndex + laneShift)
+      );
+      setTrackDrag((prev) =>
+        prev
+          ? { ...prev, hasMoved: true, targetIndex: nextTarget }
+          : null
+      );
+    };
+
+    const handleUp = () => {
+      try {
+        active.captureEl?.releasePointerCapture?.(active.pointerId);
+      } catch {
+        // ignore
+      }
+      const current = trackDragRef.current;
+      setTrackDrag(null);
+      if (current && current.hasMoved && current.targetIndex !== current.origIndex) {
+        onReorderTrackRef.current?.(current.origIndex, current.targetIndex);
+      }
+    };
+
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleUp);
+    return () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleUp);
+    };
+  }, [trackDrag?.trackId]);
 
   // Ruler playhead scrub
   useEffect(() => {
@@ -186,7 +288,7 @@ export function DawTimeline({
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
-      onSeekPlayhead(Number((x / pxPerSec).toFixed(2)));
+      onSeekPlayhead(Number((x / pxPerSecRef.current).toFixed(2)));
     };
 
     const handleMove = (e: PointerEvent) => computeSec(e.clientX);
@@ -200,17 +302,24 @@ export function DawTimeline({
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
     };
-  }, [scrubbingRuler, pxPerSec, onSeekPlayhead]);
+  }, [scrubbingRuler, onSeekPlayhead]);
 
-  const totalWholeSec = Math.floor(timelineDurationSec);
-  const allSeconds = Array.from({ length: totalWholeSec }, (_, sec) => sec);
-  const showAllMinorLabels = pxPerSec >= 24;
-  const showEvenMinorLabels = pxPerSec >= 14 && pxPerSec < 24;
-  const showHalfSecTicks = pxPerSec >= 34;
+  // Half-second precision divisions: 0:00, 0:00.5, 0:01, 0:01.5, ...
+  const halfStepCount = Math.floor(timelineDurationSec * 2);
+  const allHalfSeconds = Array.from({ length: halfStepCount }, (_, idx) => Number((idx * 0.5).toFixed(1)));
+  const showMedium1sLabels = pxPerSec >= 24;
+  const showMediumEvenLabels = pxPerSec >= 13 && pxPerSec < 24;
+  const showMinorHalfLabels = pxPerSec >= 56; // 0.5s * 56 >= 28px ensures zero overlap on 0:00.5 labels
+
+  const halfSecPx = Math.max(4, 0.5 * pxPerSec);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-[#0D0E11]">
-      <div className="relative flex-1 overflow-auto select-none">
+    <div className="flex min-h-0 flex-1 flex-col bg-[#0D0E11] select-none">
+      <div
+        ref={scrollContainerRef}
+        data-timeline-scroll="true"
+        className="relative flex-1 overflow-auto select-none"
+      >
         <div className="flex min-w-max flex-col">
           {/* Sticky Ruler Header Row */}
           <div className="sticky top-0 z-20 flex border-b border-white/[0.08] bg-[#141519]">
@@ -229,52 +338,53 @@ export function DawTimeline({
               </button>
             </div>
 
-            {/* Horizontal Time Ruler with 5s Major + 1s Minor Markers */}
+            {/* Horizontal Time Ruler: 5s Major | 1s Medium | 0.5s Minor */}
             <div
               ref={rulerRef}
               data-timeline-ruler="true"
               onPointerDown={(e) => {
+                if (e.button !== 0) return;
+                e.preventDefault();
                 const rect = e.currentTarget.getBoundingClientRect();
                 const x = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
                 onSeekPlayhead(Number((x / pxPerSec).toFixed(2)));
                 setScrubbingRuler(true);
               }}
               style={{ width: `${timelineWidthPx}px` }}
-              className="relative h-8 cursor-pointer bg-[#111216]"
+              className="relative h-9 cursor-pointer bg-[#111216]"
             >
-              {allSeconds.map((sec) => {
-                const isMajor = sec % 5 === 0;
-                const showLabel =
-                  isMajor ||
-                  showAllMinorLabels ||
-                  (showEvenMinorLabels && sec % 2 === 0);
+              {allHalfSeconds.map((sec) => {
+                const isHalf = Math.abs((sec % 1) - 0.5) < 0.05;
+                const wholeSec = Math.round(sec);
+                const isMajor = !isHalf && wholeSec % 5 === 0;
+                const isMedium = !isHalf && !isMajor;
+
+                const showLabel = isMajor
+                  ? true
+                  : isMedium
+                    ? showMedium1sLabels || (showMediumEvenLabels && wholeSec % 2 === 0)
+                    : showMinorHalfLabels;
+
+                const kind = isMajor ? 'major' : isMedium ? 'medium' : 'minor';
 
                 return (
                   <div
                     key={sec}
                     data-ruler-sec={sec}
-                    data-ruler-kind={isMajor ? 'major' : 'minor'}
+                    data-ruler-kind={kind}
                     style={{ left: `${sec * pxPerSec}px` }}
                     className={
                       isMajor
-                        ? 'pointer-events-none absolute top-0 bottom-0 border-l border-white/25 pl-1 pt-0.5 font-mono text-[10px] font-semibold text-[#E5E7EB]'
-                        : 'pointer-events-none absolute bottom-0 h-4 border-l border-white/12 pl-0.5 pt-0.5 font-mono text-[8.5px] leading-none text-[#6B7280]'
+                        ? 'pointer-events-none absolute top-0 bottom-0 border-l border-white/30 pl-1 pt-0.5 font-mono text-[10px] font-bold text-[#F3F4F6]'
+                        : isMedium
+                          ? 'pointer-events-none absolute bottom-0 h-5 border-l border-white/15 pl-0.5 pt-0.5 font-mono text-[8.5px] leading-none text-[#9CA3AF]'
+                          : 'pointer-events-none absolute bottom-0 h-2.5 border-l border-white/10 pl-0.5 font-mono text-[7.5px] leading-none text-[#6B7280]'
                     }
                   >
-                    {showLabel ? formatTime(sec) : null}
+                    {showLabel ? formatRulerTime(sec) : null}
                   </div>
                 );
               })}
-
-              {/* Extra 0.5s micro ticks when zoomed in */}
-              {showHalfSecTicks &&
-                allSeconds.map((sec) => (
-                  <div
-                    key={`half-${sec}`}
-                    style={{ left: `${(sec + 0.5) * pxPerSec}px` }}
-                    className="pointer-events-none absolute bottom-0 h-1.5 border-l border-white/[0.07]"
-                  />
-                ))}
 
               {/* Amber Triangle Playhead Cap */}
               <div
@@ -306,17 +416,53 @@ export function DawTimeline({
               tracks.map((track, trackIdx) => {
                 const trackClips = clips.filter((c) => c.trackId === track.id);
                 const isSelectedTrack = selectedTrackId === track.id;
+                const isBeingReordered = trackDrag?.hasMoved && trackDrag.trackId === track.id;
+                const isDropTarget =
+                  trackDrag?.hasMoved &&
+                  trackDrag.targetIndex === trackIdx &&
+                  trackDrag.origIndex !== trackIdx;
 
                 return (
                   <div
                     key={track.id}
+                    data-track-row={track.id}
                     style={{ height: `${LANE_HEIGHT}px` }}
-                    className="flex border-b border-white/[0.06]"
+                    className={`flex border-b transition-colors ${
+                      isDropTarget
+                        ? 'border-b-2 border-[#F59E0B]'
+                        : 'border-white/[0.06]'
+                    } ${isBeingReordered ? 'opacity-70 bg-[#1B1F2A]' : ''}`}
                   >
-                    {/* Sticky Left Track Head matching Image 2 */}
+                    {/* Sticky Left Track Head — vertical drag reorders tracks cleanly */}
                     <div
+                      data-track-header={track.id}
                       onClick={() => onSelectTrack(track.id)}
-                      className={`sticky left-0 z-10 flex w-52 sm:w-56 shrink-0 border-r border-white/[0.08] transition ${
+                      onPointerDown={(e) => {
+                        if (e.button !== 0) return;
+                        const target = e.target as HTMLElement;
+                        if (target.closest('button, input, select, textarea, a')) {
+                          return;
+                        }
+                        e.preventDefault();
+                        onSelectTrack(track.id);
+                        try {
+                          e.currentTarget.setPointerCapture?.(e.pointerId);
+                        } catch {
+                          // ignore if unavailable
+                        }
+                        setTrackDrag({
+                          trackId: track.id,
+                          origIndex: trackIdx,
+                          targetIndex: trackIdx,
+                          startY: e.clientY,
+                          origScrollTop: scrollContainerRef.current?.scrollTop ?? 0,
+                          hasMoved: false,
+                          pointerId: e.pointerId,
+                          captureEl: e.currentTarget,
+                        });
+                      }}
+                      title="Drag track header vertically to reorder tracks"
+                      className={`sticky left-0 z-10 flex w-52 sm:w-56 shrink-0 border-r border-white/[0.08] cursor-ns-resize transition ${
                         isSelectedTrack ? 'bg-[#191B21]' : 'bg-[#141519]'
                       }`}
                     >
@@ -328,13 +474,16 @@ export function DawTimeline({
 
                       <div className="flex flex-1 flex-col justify-between px-2.5 py-1.5 min-w-0">
                         <div className="flex items-center justify-between gap-1">
-                          <input
-                            type="text"
-                            value={track.name}
-                            onChange={(e) => onUpdateTrack(track.id, { name: e.target.value })}
-                            aria-label={`Rename ${track.name}`}
-                            className="w-28 truncate rounded bg-transparent px-1 py-0.5 text-xs font-semibold text-[#E5E7EB] focus:bg-black/40 focus:outline-none"
-                          />
+                          <div className="flex items-center gap-1 min-w-0">
+                            <GripVertical className="h-3 w-3 shrink-0 text-[#4B5563]" />
+                            <input
+                              type="text"
+                              value={track.name}
+                              onChange={(e) => onUpdateTrack(track.id, { name: e.target.value })}
+                              aria-label={`Rename ${track.name}`}
+                              className="w-24 truncate rounded bg-transparent px-1 py-0.5 text-xs font-semibold text-[#E5E7EB] focus:bg-black/40 focus:outline-none"
+                            />
+                          </div>
                           {tracks.length > 1 && (
                             <button
                               type="button"
@@ -400,59 +549,61 @@ export function DawTimeline({
                               e.stopPropagation();
                               onSelectTrack(track.id);
                             }}
-                            title="Target track for recordings"
-                            aria-label={`Target ${track.name} for recording`}
-                            className={`flex h-6 w-7 items-center justify-center rounded border transition ${
+                            title="Select track for recording / insert"
+                            aria-label={`Arm ${track.name}`}
+                            className={`flex h-6 w-7 items-center justify-center rounded border text-xs transition ${
                               isSelectedTrack
                                 ? 'border-rose-500/50 bg-rose-500/15 text-rose-400'
-                                : 'border-white/10 bg-[#1D1F27] text-rose-400/60 hover:text-rose-400'
+                                : 'border-white/10 bg-[#1D1F27] text-[#6B7280] hover:text-white'
                             }`}
                           >
-                            <Circle className={`h-2.5 w-2.5 ${isSelectedTrack ? 'fill-current' : ''}`} />
+                            <Circle className="h-2.5 w-2.5 fill-current" />
                           </button>
                         </div>
 
-                        {/* Horizontal Volume Slider + % */}
-                        <div className="flex items-center gap-1.5">
-                          <Volume2 className="h-3 w-3 text-[#6B7280] shrink-0" />
+                        {/* Track Gain Slider */}
+                        <div className="flex items-center gap-2">
+                          <Volume2 className="h-3 w-3 shrink-0 text-[#6B7280]" />
                           <input
                             type="range"
                             min={0}
                             max={1.25}
-                            step={0.02}
+                            step={0.01}
                             value={track.volume}
                             onChange={(e) =>
                               onUpdateTrack(track.id, { volume: Number(e.target.value) })
                             }
+                            onPointerDown={(e) => e.stopPropagation()}
                             className="tw-slider flex-1"
                             style={{
-                              background: `linear-gradient(to right, #D1D5DB 0%, #D1D5DB ${(track.volume / 1.25) * 100}%, #272A33 ${(track.volume / 1.25) * 100}%, #272A33 100%)`,
+                              background: `linear-gradient(to right, #9CA3AF 0%, #9CA3AF ${(track.volume / 1.25) * 100}%, #272A33 ${(track.volume / 1.25) * 100}%, #272A33 100%)`,
                               borderRadius: '9999px',
-                              height: '3.5px',
+                              height: '3px',
                             }}
                             aria-label={`${track.name} volume`}
                           />
-                          <span className="w-8 text-right font-mono text-[10px] text-[#9CA3AF]">
+                          <span className="w-7 text-right font-mono text-[10px] text-[#9CA3AF]">
                             {Math.round(track.volume * 100)}%
                           </span>
                         </div>
                       </div>
 
-                      {/* Vertical dB/Scale ticks matching Image 2 */}
-                      <div className="flex w-7 shrink-0 flex-col justify-between border-l border-white/[0.06] py-1 pr-1 text-right font-mono text-[9px] text-[#6B7280]">
+                      {/* dB Scale column */}
+                      <div className="hidden sm:flex w-7 shrink-0 flex-col justify-between border-l border-white/[0.06] py-1 pr-1 text-right font-mono text-[9px] text-[#6B7280]">
                         <span>100</span>
                         <span>50</span>
                         <span>0</span>
                       </div>
                     </div>
 
-                    {/* Center Track Timeline Grid Lane */}
+                    {/* Center Track Timeline Grid Lane with 5s major, 1s medium & 0.5s minor lines */}
                     <div
                       style={{
                         width: `${timelineWidthPx}px`,
                         backgroundImage: [
-                          `repeating-linear-gradient(90deg, rgba(255,255,255,0.085) 0px, rgba(255,255,255,0.085) 1px, transparent 1px, transparent ${5 * pxPerSec}px)`,
-                          `repeating-linear-gradient(90deg, rgba(255,255,255,0.032) 0px, rgba(255,255,255,0.032) 1px, transparent 1px, transparent ${pxPerSec}px)`,
+                          `repeating-linear-gradient(90deg, rgba(255,255,255,0.09) 0px, rgba(255,255,255,0.09) 1px, transparent 1px, transparent ${5 * pxPerSec}px)`,
+                          `repeating-linear-gradient(90deg, rgba(255,255,255,0.04) 0px, rgba(255,255,255,0.04) 1px, transparent 1px, transparent ${pxPerSec}px)`,
+                          `repeating-linear-gradient(90deg, rgba(255,255,255,0.018) 0px, rgba(255,255,255,0.018) 1px, transparent 1px, transparent ${halfSecPx}px)`,
                         ].join(', '),
                       }}
                       onDragOver={(e) => {
@@ -501,6 +652,7 @@ export function DawTimeline({
                           <div
                             key={clip.id}
                             data-waveform-clip="true"
+                            data-clip-id={clip.id}
                             style={{
                               left: `${leftPx}px`,
                               width: `${widthPx}px`,
@@ -513,7 +665,9 @@ export function DawTimeline({
                                 : 'none',
                             }}
                             onPointerDown={(e) => {
+                              if (e.button !== 0) return;
                               e.stopPropagation();
+                              e.preventDefault();
                               let targetClip = clip;
                               if (e.altKey) {
                                 const copy = onDuplicateForAltDrag(clip.id);
@@ -521,25 +675,32 @@ export function DawTimeline({
                               }
                               onSelectClip(targetClip.id);
                               onSelectTrack(track.id);
+                              try {
+                                e.currentTarget.setPointerCapture?.(e.pointerId);
+                              } catch {
+                                // ignore if unavailable
+                              }
                               setDragState({
                                 mode: 'move',
                                 clipId: targetClip.id,
                                 startX: e.clientX,
-                                startY: e.clientY,
+                                origScrollLeft: scrollContainerRef.current?.scrollLeft ?? 0,
                                 origStartSec: targetClip.startSec,
                                 origTrimStartSec: targetClip.trimStartSec,
                                 origDurationSec: targetClip.durationSec,
                                 maxMediaDurationSec: targetClip.maxMediaDurationSec,
-                                origTrackIndex: trackIdx,
                                 lastAppliedStartSec: targetClip.startSec,
+                                hasMoved: false,
+                                pointerId: e.pointerId,
+                                captureEl: e.currentTarget,
                               });
                             }}
-                            className={`group absolute top-1 bottom-1 overflow-hidden rounded-[4px] border transition-[border-color,box-shadow] duration-150 ${
+                            className={`group absolute top-1 bottom-1 overflow-hidden rounded-[4px] border touch-none select-none transition-[border-color,box-shadow] duration-150 ${
                               isSelected ? 'border-[1.5px]' : ''
                             } cursor-grab active:cursor-grabbing`}
                           >
                             {/* Realistic High-Density DAW Audio Waveform */}
-                            <div className="absolute inset-0">
+                            <div className="pointer-events-none absolute inset-0">
                               <DawWaveformCanvas
                                 audioBuffer={audioBuf}
                                 fallbackPeaks={clip.peaks}
@@ -583,8 +744,8 @@ export function DawTimeline({
                               </svg>
                             )}
 
-                            {/* Compact Floating Clip Title & Quick Actions (leaves full lane height for waveform) */}
-                            <div className="pointer-events-none relative z-10 flex items-start justify-between gap-1 px-1.5 pt-1 text-[10px]">
+                            {/* Compact Floating Clip Title & Quick Actions */}
+                            <div className="pointer-events-none relative z-10 flex items-start justify-between gap-1 px-2 pt-1 text-[10px]">
                               <span
                                 className="truncate rounded bg-[#0A0D13]/80 px-1.5 py-0.5 font-semibold text-[#E5E7EB] border border-white/10"
                                 style={{
@@ -635,24 +796,35 @@ export function DawTimeline({
 
                             {/* Left Trim/Resize Handle */}
                             <div
+                              data-clip-trim="left"
                               onPointerDown={(e) => {
+                                if (e.button !== 0) return;
                                 e.stopPropagation();
+                                e.preventDefault();
                                 onSelectClip(clip.id);
+                                onSelectTrack(track.id);
+                                try {
+                                  e.currentTarget.setPointerCapture?.(e.pointerId);
+                                } catch {
+                                  // ignore
+                                }
                                 setDragState({
                                   mode: 'resize-left',
                                   clipId: clip.id,
                                   startX: e.clientX,
-                                  startY: e.clientY,
+                                  origScrollLeft: scrollContainerRef.current?.scrollLeft ?? 0,
                                   origStartSec: clip.startSec,
                                   origTrimStartSec: clip.trimStartSec,
                                   origDurationSec: clip.durationSec,
                                   maxMediaDurationSec: clip.maxMediaDurationSec,
-                                  origTrackIndex: trackIdx,
                                   lastAppliedStartSec: clip.startSec,
+                                  hasMoved: false,
+                                  pointerId: e.pointerId,
+                                  captureEl: e.currentTarget,
                                 });
                               }}
                               title="Drag edge to trim clip start"
-                              className="absolute left-0 top-0 bottom-0 z-20 flex w-2 cursor-ew-resize items-center justify-center hover:bg-white/20"
+                              className="absolute left-0 top-0 bottom-0 z-20 flex w-2 touch-none cursor-ew-resize items-center justify-center hover:bg-white/20"
                             >
                               {isSelected && (
                                 <span
@@ -664,24 +836,35 @@ export function DawTimeline({
 
                             {/* Right Trim/Resize Handle */}
                             <div
+                              data-clip-trim="right"
                               onPointerDown={(e) => {
+                                if (e.button !== 0) return;
                                 e.stopPropagation();
+                                e.preventDefault();
                                 onSelectClip(clip.id);
+                                onSelectTrack(track.id);
+                                try {
+                                  e.currentTarget.setPointerCapture?.(e.pointerId);
+                                } catch {
+                                  // ignore
+                                }
                                 setDragState({
                                   mode: 'resize-right',
                                   clipId: clip.id,
                                   startX: e.clientX,
-                                  startY: e.clientY,
+                                  origScrollLeft: scrollContainerRef.current?.scrollLeft ?? 0,
                                   origStartSec: clip.startSec,
                                   origTrimStartSec: clip.trimStartSec,
                                   origDurationSec: clip.durationSec,
                                   maxMediaDurationSec: clip.maxMediaDurationSec,
-                                  origTrackIndex: trackIdx,
                                   lastAppliedStartSec: clip.startSec,
+                                  hasMoved: false,
+                                  pointerId: e.pointerId,
+                                  captureEl: e.currentTarget,
                                 });
                               }}
                               title="Drag edge to trim clip end"
-                              className="absolute right-0 top-0 bottom-0 z-20 flex w-2 cursor-ew-resize items-center justify-center hover:bg-white/20"
+                              className="absolute right-0 top-0 bottom-0 z-20 flex w-2 touch-none cursor-ew-resize items-center justify-center hover:bg-white/20"
                             >
                               {isSelected && (
                                 <span
@@ -713,10 +896,10 @@ export function DawTimeline({
 
       <style>{`
         @media (max-width: 639px) {
-          .daw-playhead-offset { left: calc(13rem + var(--daw-playhead-px)); }
+          .daw-playhead-offset { left: calc(13rem + var(--daw-playhead-px, 0px)); }
         }
         @media (min-width: 640px) {
-          .daw-playhead-offset { left: calc(14rem + var(--daw-playhead-px)); }
+          .daw-playhead-offset { left: calc(14rem + var(--daw-playhead-px, 0px)); }
         }
       `}</style>
     </div>

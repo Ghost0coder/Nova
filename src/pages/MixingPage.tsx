@@ -667,6 +667,29 @@ export function MixingPage() {
     }
   };
 
+  const handleReorderTrack = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      if (
+        fromIndex === toIndex ||
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= latestStateRef.current.tracks.length ||
+        toIndex >= latestStateRef.current.tracks.length
+      ) {
+        return;
+      }
+      pushSnapshot();
+      setDawTracks((prev) => {
+        const next = [...prev];
+        const [moved] = next.splice(fromIndex, 1);
+        if (!moved) return prev;
+        next.splice(toIndex, 0, moved);
+        return next;
+      });
+    },
+    [pushSnapshot]
+  );
+
   // Clip editing actions
   const handleLiveChangeClip = useCallback(
     (clipId: string, patch: Partial<DawClip>, carryDeltaSec = 0) => {
@@ -1295,6 +1318,7 @@ export function MixingPage() {
             onAddTrack={handleAddTrack}
             onUpdateTrack={handleUpdateTrack}
             onDeleteTrack={handleDeleteTrack}
+            onReorderTrack={handleReorderTrack}
             onDuplicateForAltDrag={handleDuplicateForAltDrag}
             onLiveChangeClip={handleLiveChangeClip}
             onCommitClipTransform={handleCommitClipTransform}

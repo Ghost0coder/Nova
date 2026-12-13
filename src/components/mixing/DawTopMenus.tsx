@@ -609,13 +609,13 @@ export function DawTopMenus({
               <input
                 type="range"
                 min={0.5}
-                max={2.5}
+                max={3.5}
                 step={0.05}
                 value={zoom}
                 onChange={(e) => onChangeZoom(Number(e.target.value))}
                 className="tw-slider w-16"
                 style={{
-                  background: `linear-gradient(to right, #9CA3AF 0%, #9CA3AF ${((zoom - 0.5) / 2) * 100}%, rgba(255,255,255,0.14) ${((zoom - 0.5) / 2) * 100}%, rgba(255,255,255,0.14) 100%)`,
+                  background: `linear-gradient(to right, #9CA3AF 0%, #9CA3AF ${((zoom - 0.5) / 3) * 100}%, rgba(255,255,255,0.14) ${((zoom - 0.5) / 3) * 100}%, rgba(255,255,255,0.14) 100%)`,
                   borderRadius: '9999px',
                   height: '3px',
                 }}
@@ -623,7 +623,7 @@ export function DawTopMenus({
               />
               <button
                 type="button"
-                onClick={() => onChangeZoom(Math.min(2.5, Number((zoom + 0.25).toFixed(2))))}
+                onClick={() => onChangeZoom(Math.min(3.5, Number((zoom + 0.25).toFixed(2))))}
                 aria-label="Zoom in timeline"
                 className="px-1 text-xs font-bold text-[#9CA3AF] hover:text-white"
               >
